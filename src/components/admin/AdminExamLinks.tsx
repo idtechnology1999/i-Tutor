@@ -8,7 +8,7 @@ import type { AdminNav } from './AdminApp';
 import { PageHead } from './AdminApp';
 
 /* Admin → Exam links: makes a link to a real JAMB-format exam (4 subjects,
-   180 questions in 2 hours, or a short 45 in 30 minutes) to share on WhatsApp and elsewhere. Students sign
+   180 questions in 2 hours, or a short 65 at the same pace) to share on WhatsApp and elsewhere. Students sign
    in with Google and take it once, each with their own random past questions. */
 
 const GROUPS = [
@@ -25,7 +25,7 @@ const titleFor = (name: string, format: ExamFormat) => `${name} JAMB ${format ==
 
 const FORMATS: Array<{ id: ExamFormat; name: string; detail: string }> = [
   { id: 'full', name: 'Full', detail: '180 questions in 2 hours: English 60, the others 40 each, like JAMB' },
-  { id: 'short', name: 'Short', detail: '45 questions in 30 minutes: English 15, the others 10 each, same pace' },
+  { id: 'short', name: 'Short', detail: '65 questions in 43 min 20 sec: English 20, the others 15 each, JAMB’s pace' },
 ];
 
 /* ----------------------------------------------------------------- Create */
@@ -229,7 +229,7 @@ export const AdminExamLinks: React.FC<{ nav: AdminNav; mode: 'live' | 'demo' }> 
   };
 
   const message = (l: AdminExamLink) =>
-    `${l.title}: a free JAMB mock exam on i-Tutor (${l.subjects.join(', ')}). ${l.total} questions, ${lengthText(l.minutes)}, one attempt. Sign in with Google and start:\n${linkAddress(l.code)}`;
+    `${l.title}: a free JAMB mock exam on i-Tutor (${l.subjects.join(', ')}). ${l.total} questions, ${lengthText(l)}, one attempt. Sign in with Google and start:\n${linkAddress(l.code)}`;
 
   if (viewing) return <AdminLinkReport link={viewing} nav={nav} onBack={() => setViewing(null)} />;
 
@@ -298,7 +298,7 @@ export const AdminExamLinks: React.FC<{ nav: AdminNav; mode: 'live' | 'demo' }> 
               </div>
             </dl>
             <p className="adm-muted">
-              {l.format === 'short' ? 'Short' : 'Full'}: {l.total} questions in {lengthText(l.minutes)} · each student can take this link once
+              {l.format === 'short' ? 'Short' : 'Full'}: {l.total} questions in {lengthText(l)} · each student can take this link once
               {l.closesAt ? ` · ${l.closed ? 'closed' : 'closes'} ${moment(l.closesAt)}` : ''}
             </p>
 

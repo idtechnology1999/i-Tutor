@@ -322,7 +322,7 @@ export const AdminLinkReport: React.FC<{ link: AdminExamLink; nav: AdminNav; onB
     <div className="adm-page">
       <PageHead
         title={link.title}
-        sub={`${link.subjects.join(', ')} · ${link.total} questions in ${lengthText(link.minutes)}`}
+        sub={`${link.subjects.join(', ')} · ${link.total} questions in ${lengthText(link)}`}
         actions={
           <>
             <button type="button" className="adm-btn" onClick={onBack}>

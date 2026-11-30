@@ -13,6 +13,8 @@ export interface ExamLinkInfo {
   format: ExamFormat;
   subjects: Array<{ subject: string; questions: number }>;
   total: number;
+  /** Missing from a server without its update: use `minutes`. */
+  seconds?: number;
   minutes: number;
   closed: boolean;
   closesAt: string | null;
@@ -82,8 +84,9 @@ export interface AdminExamLink {
   createdBy: string;
   createdAt: string;
   format: ExamFormat;
-  /** Questions and minutes. */
   total: number;
+  /** Missing from a server without its update: use `minutes`. */
+  seconds?: number;
   minutes: number;
   /** Devices that opened it. */
   opens: number;
@@ -142,8 +145,13 @@ export interface LinkReport {
   students: LinkStudent[];
 }
 
-/** "2 hours", "30 minutes" */
-export const lengthText = (minutes: number) => (minutes % 60 ? `${minutes} minutes` : `${minutes / 60} hours`);
+/** "2 hours", "43 min 20 sec" */
+export const lengthText = ({ seconds, minutes }: { seconds?: number; minutes: number }) => {
+  const all = seconds ?? minutes * 60;
+  if (all % 3600 === 0) return `${all / 3600} hour${all === 3600 ? '' : 's'}`;
+  const rest = all % 60;
+  return rest ? `${Math.floor(all / 60)} min ${rest} sec` : `${all / 60} minutes`;
+};
 
 export const linkAddress = (code: string) => `${window.location.origin}/take/${code}`;
 

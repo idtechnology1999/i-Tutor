@@ -211,7 +211,7 @@ export const TakeExamView: React.FC<Props> = ({ code, profile, onSignedIn, onSig
 
       <ul className="take__facts">
         <li>
-          <Clock3 size={18} aria-hidden /> <b>{lengthText(info.minutes)}</b>
+          <Clock3 size={18} aria-hidden /> <b>{lengthText(info)}</b>
         </li>
         <li>
           <ListChecks size={18} aria-hidden /> <b>{info.total} questions</b>
