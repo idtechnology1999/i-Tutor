@@ -235,3 +235,17 @@
 @media (max-width: 560px) {
   .xl-tools { flex-direction: column; }
 }
+
+/* After the exam: challenge friends with the same link. */
+.take-share { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.take-share h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.take-share__words { margin: 0; line-height: 1.5; color: var(--text-soft); overflow-wrap: anywhere; }
+.take-share__toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 6px; color: var(--ink); font-weight: 600; cursor: pointer; }
+.take-share__toggle input { width: 20px; height: 20px; accent-color: var(--brand); }
+.take-share__actions { display: grid; flex: none; gap: 10px; }
+.take-share__wa { background: #0b7a43; color: #fff; text-decoration: none; }
+.take-share__wa:hover { background: #096638; }
+
+@media (max-width: 720px) {
+  .take-share { flex-direction: column; align-items: stretch; }
+}

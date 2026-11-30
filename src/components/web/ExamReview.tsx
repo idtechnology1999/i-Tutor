@@ -39,6 +39,8 @@ interface Props {
   aside?: React.ReactNode;
   /** Show it right under the score instead. */
   asideFirst?: boolean;
+  /** Right under the score (an exam link's "Challenge your friends"). */
+  share?: React.ReactNode;
 }
 
 const ScoreRing: React.FC<{ pct: number }> = ({ pct }) => {
@@ -77,6 +79,7 @@ export const ExamReview: React.FC<Props> = ({
   askRating = false,
   aside,
   asideFirst = false,
+  share,
 }) => {
   const isRight = (q: DiagnosticQuestion) => answers[q.id] === q.correctAnswer;
   const isSkipped = (q: DiagnosticQuestion) => !answers[q.id];
@@ -196,6 +199,7 @@ export const ExamReview: React.FC<Props> = ({
         </div>
       </section>
 
+      {share}
       {asideFirst && aside}
 
       {/* Rate i-Tutor: asked once, right after the result. */}

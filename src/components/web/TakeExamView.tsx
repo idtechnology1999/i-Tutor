@@ -10,6 +10,7 @@ import { GoogleSignInButton } from '../screens/web/shared';
 import { BrandMark } from './BrandMark';
 import { ExamReview } from './ExamReview';
 import { LinkExamRoom } from './LinkExamRoom';
+import { ShareScore } from './ShareScore';
 
 /* /take/<code>: an exam link an admin shared. Sign in with Google, sit the
    exam once, then the score, the corrections with the AI, a review of
@@ -165,6 +166,8 @@ export const TakeExamView: React.FC<Props> = ({ code, profile, onSignedIn, onSig
         onUpgrade={onUpgrade}
         askRating
         asideFirst={returning}
+        // A closed link can't be taken, so there's nothing to challenge friends with.
+        share={sitting.result && !info.closed ? <ShareScore title={info.title} score={sitting.result.score} url={`${window.location.origin}/take/${code}`} /> : undefined}
         aside={
           <section className="ui-card take-next">
             <div>
