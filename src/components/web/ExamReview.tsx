@@ -39,7 +39,7 @@ interface Props {
   aside?: React.ReactNode;
   /** Show it right under the score instead. */
   asideFirst?: boolean;
-  /** Right under the score (an exam link's "Challenge your friends"). */
+  /** Right under the score (an exam link's "Challenge your friends" and WhatsApp). */
   share?: React.ReactNode;
 }
 

@@ -42,6 +42,8 @@ export interface Sitting {
   answers: Record<string, string>;
   /** Answers and explanations are empty until it's done. */
   questions: DiagnosticQuestion[];
+  /** Once it's done: the WhatsApp group or channel to join, or ''. */
+  whatsapp?: string;
   result?: { correct: number; total: number; score: number; timeUp: boolean; perSubject: SubjectScore[] };
 }
 

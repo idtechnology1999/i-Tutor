@@ -5,6 +5,7 @@ import {
   Download,
   GraduationCap,
   LoaderCircle,
+  MessageCircle,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -21,6 +22,7 @@ import { PageHead } from './AdminApp';
 import { ExamsCard } from './AdminExams';
 import { BackupCard, ResetCard } from './AdminSystem';
 import { PaymentsCard, PricesCard } from './AdminPayments';
+import { WhatsAppCard } from './AdminWhatsApp';
 
 /* Admin → Settings, in sections: a menu on the left (a row of tabs on phones)
    and one section at a time. The open section is in the address
@@ -71,7 +73,7 @@ const PasswordCard: React.FC<{ nav: AdminNav }> = ({ nav }) => {
   );
 };
 
-const SECTION_IDS = ['exams', 'payments', 'prices', 'ai', 'security', 'data', 'danger'] as const;
+const SECTION_IDS = ['exams', 'payments', 'prices', 'whatsapp', 'ai', 'security', 'data', 'danger'] as const;
 type SectionId = (typeof SECTION_IDS)[number];
 
 const sectionFromHash = (): SectionId => SECTION_IDS.find((id) => window.location.hash === `#${id}`) ?? 'exams';
@@ -222,6 +224,17 @@ export const AdminSettings: React.FC<{ nav: AdminNav; mode: 'live' | 'demo' }> =
       about: 'How much Premium costs. Checkout and every page that shows a price follow what you set here.',
       body: <PricesCard nav={nav} live={mode === 'live'} />,
     },
+    ...(mode === 'live'
+      ? [
+          {
+            id: 'whatsapp' as const,
+            label: 'WhatsApp',
+            icon: MessageCircle,
+            about: 'The WhatsApp group or channel students are invited to after an exam link.',
+            body: <WhatsAppCard nav={nav} />,
+          },
+        ]
+      : []),
     { id: 'ai', label: 'AI', icon: Sparkles, about: 'The AI behind imports, practice questions, the tutor and the classroom.', body: aiCard },
     ...(mode === 'live'
       ? [{ id: 'security' as const, label: 'Security', icon: ShieldCheck, about: 'Your own admin password.', body: <PasswordCard nav={nav} /> }]
