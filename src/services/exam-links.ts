@@ -5,9 +5,12 @@ import type { DiagnosticQuestion } from '../types';
    a JAMB-format exam behind a link, taken once with a Google account. The
    server keeps the clock and the answer key until the exam is handed in. */
 
+export type ExamFormat = 'full' | 'short';
+
 export interface ExamLinkInfo {
   title: string;
   group: string;
+  format: ExamFormat;
   subjects: Array<{ subject: string; questions: number }>;
   total: number;
   minutes: number;
@@ -78,6 +81,10 @@ export interface AdminExamLink {
   closesAt: string | null;
   createdBy: string;
   createdAt: string;
+  format: ExamFormat;
+  /** Questions and minutes. */
+  total: number;
+  minutes: number;
   /** Devices that opened it. */
   opens: number;
   finished: number;
@@ -135,12 +142,15 @@ export interface LinkReport {
   students: LinkStudent[];
 }
 
+/** "2 hours", "30 minutes" */
+export const lengthText = (minutes: number) => (minutes % 60 ? `${minutes} minutes` : `${minutes / 60} hours`);
+
 export const linkAddress = (code: string) => `${window.location.origin}/take/${code}`;
 
 export const listExamLinks = () => api<AdminExamLink[]>('/api/admin/exam-links');
 
-export const createExamLink = (link: { title: string; group: string; subjects: string[]; closesAt: string | null }) =>
-  api<{ id: string; code: string }>('/api/admin/exam-links', { method: 'POST', body: link });
+export const createExamLink = (link: { title: string; group: string; subjects: string[]; format: ExamFormat; closesAt: string | null }) =>
+  api<{ id: string; code: string; format?: ExamFormat }>('/api/admin/exam-links', { method: 'POST', body: link });
 
 export const updateExamLink = (id: string, patch: { title?: string; open?: boolean; closesAt?: string | null }) =>
   api<void>(`/api/admin/exam-links/${id}`, { method: 'PATCH', body: patch });

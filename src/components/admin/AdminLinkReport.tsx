@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Copy, Download, LoaderCircle, Mail, Search, Send, Sparkles, X } from 'lucide-react';
 import { downloadCsv } from '../../lib/report-export';
-import { draftMessage, examLinkReport, linkAddress, sendMessage } from '../../services/exam-links';
+import { draftMessage, examLinkReport, lengthText, linkAddress, sendMessage } from '../../services/exam-links';
 import type { AdminExamLink, LinkReport, LinkStudent, Tone } from '../../services/exam-links';
 import { StudentAvatar } from '../web/StudentAvatar';
 import type { AdminNav } from './AdminApp';
@@ -322,7 +322,7 @@ export const AdminLinkReport: React.FC<{ link: AdminExamLink; nav: AdminNav; onB
     <div className="adm-page">
       <PageHead
         title={link.title}
-        sub={link.subjects.join(', ')}
+        sub={`${link.subjects.join(', ')} · ${link.total} questions in ${lengthText(link.minutes)}`}
         actions={
           <>
             <button type="button" className="adm-btn" onClick={onBack}>

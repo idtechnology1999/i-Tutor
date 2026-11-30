@@ -3,7 +3,7 @@ import { ArrowRight, Clock3, Copy, ListChecks, ShieldCheck, Sparkles } from 'luc
 import type { UserProfile } from '../../types';
 import { tutorById } from '../../data/tutors';
 import { googleEnabled, googleSignIn } from '../../services/auth';
-import { countOpen, getExamLink, startExamLink } from '../../services/exam-links';
+import { countOpen, getExamLink, lengthText, startExamLink } from '../../services/exam-links';
 import type { ExamLinkInfo, Sitting } from '../../services/exam-links';
 import { useCredits } from '../../services/credits';
 import { GoogleSignInButton } from '../screens/web/shared';
@@ -201,18 +201,17 @@ export const TakeExamView: React.FC<Props> = ({ code, profile, onSignedIn, onSig
   }
 
   /* ------------------------------------------------------- Before the exam */
-  const hours = info.minutes / 60;
   const me = info.me;
 
   return (
     <Shell>
       {info.group && <p className="take__group">{info.group}</p>}
       <h1>{info.title}</h1>
-      <p className="take__lead">A full exam in the real JAMB format. Take it free, see your score out of 400, and learn from every question you miss.</p>
+      <p className="take__lead">{info.format === 'short' ? 'A quick JAMB mock at the real exam’s pace.' : 'A full exam in the real JAMB format.'} Take it free, see your score out of 400, and learn from every question you miss.</p>
 
       <ul className="take__facts">
         <li>
-          <Clock3 size={18} aria-hidden /> <b>{hours} hours</b>
+          <Clock3 size={18} aria-hidden /> <b>{lengthText(info.minutes)}</b>
         </li>
         <li>
           <ListChecks size={18} aria-hidden /> <b>{info.total} questions</b>

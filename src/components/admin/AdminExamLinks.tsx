@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Copy, ExternalLink, LoaderCircle, Lock, LockOpen, MessageCircle, Plus, Trash2, Users, X } from 'lucide-react';
 import { CMS_SUBJECTS, useCms } from '../../lib/cms';
-import { createExamLink, deleteExamLink, linkAddress, listExamLinks, updateExamLink } from '../../services/exam-links';
-import type { AdminExamLink } from '../../services/exam-links';
+import { createExamLink, deleteExamLink, lengthText, linkAddress, listExamLinks, updateExamLink } from '../../services/exam-links';
+import type { AdminExamLink, ExamFormat } from '../../services/exam-links';
 import { AdminLinkReport } from './AdminLinkReport';
 import type { AdminNav } from './AdminApp';
 import { PageHead } from './AdminApp';
 
 /* Admin → Exam links: makes a link to a real JAMB-format exam (4 subjects,
-   180 questions, 2 hours) to share on WhatsApp and elsewhere. Students sign
+   180 questions in 2 hours, or a short 45 in 30 minutes) to share on WhatsApp and elsewhere. Students sign
    in with Google and take it once, each with their own random past questions. */
 
 const GROUPS = [
@@ -21,13 +21,21 @@ const GROUPS = [
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
 const moment = (iso: string) => new Date(iso).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
+const titleFor = (name: string, format: ExamFormat) => `${name} JAMB ${format === 'short' ? 'Quick Mock' : 'Mock Exam'}`;
+
+const FORMATS: Array<{ id: ExamFormat; name: string; detail: string }> = [
+  { id: 'full', name: 'Full', detail: '180 questions in 2 hours: English 60, the others 40 each, like JAMB' },
+  { id: 'short', name: 'Short', detail: '45 questions in 30 minutes: English 15, the others 10 each, same pace' },
+];
+
 /* ----------------------------------------------------------------- Create */
 
 const NewLink: React.FC<{ onClose: () => void; onMade: (code: string) => void }> = ({ onClose, onMade }) => {
   const { courses, facultySets } = useCms();
   const [group, setGroup] = useState(GROUPS[0].name);
   const [subjects, setSubjects] = useState<string[]>(GROUPS[0].subjects);
-  const [title, setTitle] = useState('Science JAMB Mock Exam');
+  const [format, setFormat] = useState<ExamFormat>('full');
+  const [title, setTitle] = useState(titleFor(GROUPS[0].name, 'full'));
   /** Until the admin types their own title, it follows the group. */
   const [ownTitle, setOwnTitle] = useState(false);
   const [closes, setCloses] = useState('');
@@ -52,7 +60,13 @@ const NewLink: React.FC<{ onClose: () => void; onMade: (code: string) => void }>
     setGroup(name);
     setSubjects(four(list));
     setError('');
-    if (!ownTitle) setTitle(`${name} JAMB Mock Exam`);
+    if (!ownTitle) setTitle(titleFor(name, format));
+  };
+
+  const pickFormat = (next: ExamFormat) => {
+    setFormat(next);
+    setError('');
+    if (!ownTitle) setTitle(titleFor(group, next));
   };
 
   const pickCourse = (value: string) => {
@@ -68,8 +82,12 @@ const NewLink: React.FC<{ onClose: () => void; onMade: (code: string) => void }>
     if (new Set(subjects).size !== 4) return setError('Choose three different subjects besides English.');
     setBusy(true);
     setError('');
-    createExamLink({ title: title.trim(), group, subjects, closesAt: closes ? new Date(closes).toISOString() : null })
-      .then((r) => onMade(r.code))
+    createExamLink({ title: title.trim(), group, subjects, format, closesAt: closes ? new Date(closes).toISOString() : null })
+      .then((r) => {
+        // A server without the short version makes a full exam: say so rather than share the wrong one.
+        if (format === 'short' && r.format !== 'short') return setError('The server needs its update before it can make short exams. A full exam was made instead; delete it from the list.');
+        onMade(r.code);
+      })
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
   };
@@ -133,7 +151,17 @@ const NewLink: React.FC<{ onClose: () => void; onMade: (code: string) => void }>
                 </select>
               ))}
             </div>
-            <p className="adm-muted">English 60 questions, the others 40 each: 180 questions in 2 hours, like JAMB.</p>
+          </div>
+          <div className="adm-field">
+            <span>How long?</span>
+            <div className="xl-groups">
+              {FORMATS.map((f) => (
+                <button key={f.id} type="button" className={format === f.id ? 'is-on' : ''} aria-pressed={format === f.id} onClick={() => pickFormat(f.id)}>
+                  <b>{f.name}</b>
+                  <small>{f.detail}</small>
+                </button>
+              ))}
+            </div>
           </div>
           <label className="adm-field">
             <span>Title students see</span>
@@ -201,7 +229,7 @@ export const AdminExamLinks: React.FC<{ nav: AdminNav; mode: 'live' | 'demo' }> 
   };
 
   const message = (l: AdminExamLink) =>
-    `${l.title}: a free JAMB mock exam on i-Tutor (${l.subjects.join(', ')}). 180 questions, 2 hours, one attempt. Sign in with Google and start:\n${linkAddress(l.code)}`;
+    `${l.title}: a free JAMB mock exam on i-Tutor (${l.subjects.join(', ')}). ${l.total} questions, ${lengthText(l.minutes)}, one attempt. Sign in with Google and start:\n${linkAddress(l.code)}`;
 
   if (viewing) return <AdminLinkReport link={viewing} nav={nav} onBack={() => setViewing(null)} />;
 
@@ -209,7 +237,7 @@ export const AdminExamLinks: React.FC<{ nav: AdminNav; mode: 'live' | 'demo' }> 
     <div className="adm-page">
       <PageHead
         title="Exam links"
-        sub="Share a full JAMB exam with one link. Students sign in with Google and take each link once, with their own random past questions. Send as many links as you like."
+        sub="Share a JAMB exam, full or short, with one link. Students sign in with Google and take each link once, with their own random past questions. Send as many links as you like."
         actions={
           <button type="button" className="adm-btn adm-btn--primary" onClick={() => setMaking(true)} disabled={mode !== 'live'}>
             <Plus size={16} aria-hidden /> New exam link
@@ -270,7 +298,7 @@ export const AdminExamLinks: React.FC<{ nav: AdminNav; mode: 'live' | 'demo' }> 
               </div>
             </dl>
             <p className="adm-muted">
-              Each student can take this link once
+              {l.format === 'short' ? 'Short' : 'Full'}: {l.total} questions in {lengthText(l.minutes)} · each student can take this link once
               {l.closesAt ? ` · ${l.closed ? 'closed' : 'closes'} ${moment(l.closesAt)}` : ''}
             </p>
 
