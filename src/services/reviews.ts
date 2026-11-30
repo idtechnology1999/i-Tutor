@@ -106,7 +106,14 @@ export interface AdminReview extends PublicReview {
 export const listAdminReviews = (status: AdminReview['status']) =>
   api<{ reviews: AdminReview[]; counts: Partial<Record<AdminReview['status'], number>> }>(`/api/admin/reviews?status=${status}`);
 
-export const setReviewStatus = (id: string, status: AdminReview['status']) =>
-  api<void>(`/api/admin/reviews/${id}`, { method: 'PATCH', body: { status } });
+/** How many reviews wait for approval (the badge on the admin menu). */
+export const waitingReviews = () => api<{ waiting: number }>('/api/admin/reviews/waiting').then((r) => r.waiting);
 
-export const deleteReview = (id: string) => api<void>(`/api/admin/reviews/${id}`, { method: 'DELETE' });
+/** Sent after an admin acts on a review, so the badge updates at once. */
+export const REVIEWS_CHANGED = 'itutor-reviews-changed';
+const changed = () => void window.dispatchEvent(new Event(REVIEWS_CHANGED));
+
+export const setReviewStatus = (id: string, status: AdminReview['status']) =>
+  api<void>(`/api/admin/reviews/${id}`, { method: 'PATCH', body: { status } }).then(changed);
+
+export const deleteReview = (id: string) => api<void>(`/api/admin/reviews/${id}`, { method: 'DELETE' }).then(changed);

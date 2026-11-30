@@ -25,7 +25,8 @@ interface Props {
   estimate?: number;
   tutor?: TutorPersona;
   onExit: () => void;
-  onRetake: () => void;
+  /** None: there's no second go (an exam link). */
+  onRetake?: () => void;
   onUpgrade?: () => void;
   /** Button words: the exam leaves for the dashboard, past questions go back to the questions. */
   backLabel?: string;
@@ -34,6 +35,8 @@ interface Props {
   eyebrow?: string;
   /** After an exam: ask the student to rate i-Tutor (once; see RateUsCard). */
   askRating?: boolean;
+  /** Shown after the corrections (an exam link's next step). */
+  aside?: React.ReactNode;
 }
 
 const ScoreRing: React.FC<{ pct: number }> = ({ pct }) => {
@@ -70,6 +73,7 @@ export const ExamReview: React.FC<Props> = ({
   retakeLabel = 'New set of questions',
   eyebrow,
   askRating = false,
+  aside,
 }) => {
   const isRight = (q: DiagnosticQuestion) => answers[q.id] === q.correctAnswer;
   const isSkipped = (q: DiagnosticQuestion) => !answers[q.id];
@@ -137,9 +141,11 @@ export const ExamReview: React.FC<Props> = ({
           <ArrowLeft size={18} aria-hidden /> {backLabel}
         </button>
         <span className="xr-bar__title">{title}</span>
-        <button type="button" className="xr-bar__again" onClick={onRetake}>
-          <RotateCcw size={16} aria-hidden /> <span>{retakeLabel}</span>
-        </button>
+        {onRetake && (
+          <button type="button" className="xr-bar__again" onClick={onRetake}>
+            <RotateCcw size={16} aria-hidden /> <span>{retakeLabel}</span>
+          </button>
+        )}
       </nav>
 
       {/* ------------------------------------------------------------ Result */}
@@ -325,13 +331,17 @@ export const ExamReview: React.FC<Props> = ({
         </section>
       )}
 
+      {aside}
+
       <div className="xr-actions">
         <button type="button" className="ui-btn ui-btn--ghost" onClick={onExit}>
           <ArrowLeft size={18} aria-hidden /> {backLabel}
         </button>
-        <button type="button" className="ui-btn ui-btn--ghost" onClick={onRetake}>
-          <RotateCcw size={18} aria-hidden /> {retakeLabel}
-        </button>
+        {onRetake && (
+          <button type="button" className="ui-btn ui-btn--ghost" onClick={onRetake}>
+            <RotateCcw size={18} aria-hidden /> {retakeLabel}
+          </button>
+        )}
       </div>
     </div>
   );

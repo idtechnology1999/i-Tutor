@@ -47,6 +47,7 @@ const AdminApp = page(() => import('./components/admin/AdminApp'), 'AdminApp');
 const CourseView = page(() => import('./components/web/CourseView'), 'CourseView');
 const PostUtmeView = page(() => import('./components/web/PostUtmeView'), 'PostUtmeView');
 const ClassroomView = page(() => import('./components/web/ClassroomView'), 'ClassroomView');
+const TakeExamView = page(() => import('./components/web/TakeExamView'), 'TakeExamView');
 const CmsPageView = page(() => import('./components/web/CmsPageView'), 'CmsPageView');
 
 const PLAN_KEY = 'itutor-plan';
@@ -138,6 +139,7 @@ const TITLES: Record<AppView, string> = {
   institution: 'Step 3 · Institution & course — i-Tutor',
   goals: 'Step 4 · Exam date & goal — i-Tutor',
   permissions: 'Step 5 · Reminders — i-Tutor',
+  take: 'JAMB mock exam — i-Tutor',
   page: 'i-Tutor',
 };
 
@@ -165,6 +167,9 @@ export function App() {
   const [examCourse, setExamCourse] = useState<{ name: string; subjects: string[]; exam?: string; school?: string } | undefined>();
   const isCbt = activeView === 'cbt';
   const isAdmin = activeView === 'admin';
+  // An exam link: its own full-screen page, like the exam.
+  const isTake = activeView === 'take';
+  const fullScreen = isCbt || isTake;
   const inApp = isAppView(activeView);
 
   // The site was opened straight on /exam (typed, bookmarked or refreshed): with
@@ -195,7 +200,8 @@ export function App() {
   }, [needsLogin, authChecked, hasAccount, navigate, openedOnExam]);
   useEffect(() => {
     // Signed in and past sign-up/onboarding: back to where they were going.
-    if (!hasAccount || isAccountFlowView(activeView)) return;
+    // (Not away from an exam link: signing in there is for that exam.)
+    if (!hasAccount || isAccountFlowView(activeView) || activeView === 'take') return;
     let next = '';
     try {
       next = window.sessionStorage.getItem(NEXT_KEY) ?? '';
@@ -276,13 +282,13 @@ export function App() {
   // The exam owns the whole screen: no site header, no footer, no exits
   // except its own (which ask first).
   useEffect(() => {
-    document.documentElement.classList.toggle('is-cbt', isCbt);
-    document.body.classList.toggle('cbt-active', isCbt);
+    document.documentElement.classList.toggle('is-cbt', fullScreen);
+    document.body.classList.toggle('cbt-active', fullScreen);
     return () => {
       document.documentElement.classList.remove('is-cbt');
       document.body.classList.remove('cbt-active');
     };
-  }, [isCbt]);
+  }, [fullScreen]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('has-tabbar', inApp);
@@ -343,6 +349,19 @@ export function App() {
     return startEngagementTracking();
   }, [hasAccount, isAdmin]);
 
+  /** Signs out; resolves once the server has ended the session. */
+  const forgetStudent = async () => {
+    // A shared phone or café computer must not keep getting this student's reminders.
+    void turnOffPush();
+    const ended = logOut().catch(() => {
+      /* signed out locally either way */
+    });
+    setHasAccount(false);
+    // Forget this student so the next person on this device starts clean.
+    setProfile({ ...DEFAULT_PROFILE, plan: storedPlan() });
+    await ended;
+  };
+
   const activatePremium = () => {
     if (isLive) {
       // The server has confirmed the payment; read the plan back from it.
@@ -389,7 +408,7 @@ export function App() {
 
   return (
     <div className="app-container">
-      {!isCbt && (
+      {!fullScreen && (
         <Navbar
           activeView={activeView}
           onChangeView={goTo}
@@ -422,6 +441,20 @@ export function App() {
             onRoute={(to) => navigate(to, { replace: true })}
             canStartNew={!openedOnExam}
             onNothingToResume={() => navigate(pathForView('dashboard'), { replace: true })}
+          />
+        )}
+
+        {isTake && (
+          <TakeExamView
+            key={path}
+            code={path.replace(/^\/take\//i, '').toLowerCase()}
+            profile={profile}
+            onSignedIn={() => void refreshProfile()}
+            onSignOut={forgetStudent}
+            onSetUp={() => goTo('track')}
+            onDashboard={() => goTo('dashboard')}
+            onHome={() => goTo('home')}
+            onUpgrade={() => goTo('upgrade')}
           />
         )}
 
@@ -505,14 +538,7 @@ export function App() {
             onUpdateProfile={handleUpdateProfile}
             onUpgrade={() => goTo('upgrade')}
             onLogOut={() => {
-              // A shared phone or café computer must not keep getting this student's reminders.
-              void turnOffPush();
-              logOut().catch(() => {
-                /* signed out locally either way */
-              });
-              setHasAccount(false);
-              // Forget this student so the next person on this device starts clean.
-              setProfile({ ...DEFAULT_PROFILE, plan: storedPlan() });
+              void forgetStudent();
               goTo('home');
             }}
           />
@@ -538,7 +564,7 @@ export function App() {
       </CmsContext.Provider>
 
       {/* Running-low notice for the AI allowance; not during a timed exam. */}
-      {!isCbt && <CreditWarning onUpgrade={() => goTo('upgrade')} />}
+      {!fullScreen && <CreditWarning onUpgrade={() => goTo('upgrade')} />}
 
       {/* Its code loads the first time it opens, then it stays (keeping the chat). */}
       {tutorLoaded && (
@@ -557,7 +583,7 @@ export function App() {
       </Suspense>
       )}
 
-      {!isCbt && activeView !== 'home' && activeView !== 'page' && (
+      {!fullScreen && activeView !== 'home' && activeView !== 'page' && (
         <footer className={`app-footer${activeView === 'classroom' || activeView === 'syllabus' ? ' app-footer--desktop-only' : ''}`}>
           <div className="container app-footer__inner">
             <span>

@@ -7,6 +7,7 @@ import {
   ClipboardList,
   GraduationCap,
   Landmark,
+  Link2,
   LayoutDashboard,
   LayoutTemplate,
   ListChecks,
@@ -32,6 +33,7 @@ import { AdminPractice } from './AdminPractice';
 import { AdminImport } from './AdminImport';
 import { AdminNews } from './AdminNews';
 import { AdminReviews } from './AdminReviews';
+import { AdminExamLinks } from './AdminExamLinks';
 import { AdminSettings } from './AdminSettings';
 import { AdminCourses } from './AdminCourses';
 import { AdminPostUtme } from './AdminPostUtme';
@@ -46,6 +48,7 @@ import { AdminAuth, AdminChangePassword } from './AdminAuth';
 import { adminLogout, currentAdminAccount } from '../../services/admin-auth';
 import type { AdminAccount } from '../../services/admin-auth';
 import { isLive } from '../../services/api';
+import { REVIEWS_CHANGED, waitingReviews } from '../../services/reviews';
 import { CmsApp } from '../cms/CmsApp';
 import { isCmsPath } from '../../lib/router';
 
@@ -53,6 +56,7 @@ export type Section =
   | 'overview'
   | 'questions'
   | 'practice'
+  | 'examlinks'
   | 'import'
   | 'postutme'
   | 'courses'
@@ -100,6 +104,7 @@ const NAV: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> =
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'questions', label: 'Past questions', icon: BookOpenCheck },
   { id: 'practice', label: 'Practice questions', icon: ListChecks },
+  { id: 'examlinks', label: 'Exam links', icon: Link2 },
   { id: 'import', label: 'Import with AI', icon: ScanText },
   { id: 'postutme', label: 'Post-UTME', icon: Landmark },
   { id: 'courses', label: 'Courses', icon: GraduationCap },
@@ -121,6 +126,7 @@ const SECTION_PATH: Record<Section, string> = {
   overview: '/admin',
   questions: '/admin/past-questions',
   practice: '/admin/practice',
+  examlinks: '/admin/exam-links',
   import: '/admin/import',
   postutme: '/admin/post-utme',
   courses: '/admin/courses',
@@ -213,6 +219,40 @@ export const AdminApp: React.FC<{
     window.scrollTo({ top: 0 });
   }, [section]);
 
+  // Reviews waiting for approval: the badge on the menu. Checked every minute,
+  // when the admin comes back to this tab, and after acting on one.
+  const [waiting, setWaiting] = useState(0);
+  const mustChange = Boolean(account?.mustChangePassword);
+  useEffect(() => {
+    if (!isLive || !signedIn || mustChange) return;
+    let live = true;
+    let before: number | null = null;
+    const check = (announce: boolean) =>
+      waitingReviews()
+        .then((n) => {
+          if (!live) return;
+          if (announce && before !== null && n > before) {
+            const more = n - before;
+            setToast((prev) => ({ id: (prev?.id ?? 0) + 1, text: more === 1 ? 'A student just sent a review. See Reviews.' : `${more} new reviews are waiting. See Reviews.` }));
+          }
+          before = n;
+          setWaiting(n);
+        })
+        .catch(() => undefined);
+    void check(false);
+    const poll = () => document.visibilityState === 'visible' && void check(true);
+    const acted = () => void check(false);
+    const timer = window.setInterval(poll, 60_000);
+    document.addEventListener('visibilitychange', poll);
+    window.addEventListener(REVIEWS_CHANGED, acted);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
+      window.removeEventListener(REVIEWS_CHANGED, acted);
+    };
+  }, [signedIn, mustChange]);
+
   // Changes the server refused (e.g. a duplicate paper) are reported, then the bank reloads.
   useEffect(() => onCmsError((text) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, text }))), []);
 
@@ -282,9 +322,10 @@ export const AdminApp: React.FC<{
           onClick={() => setMenuOpen((o) => !o)}
           aria-expanded={menuOpen}
           aria-controls="adm-menu"
-          aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          aria-label={menuOpen ? 'Close menu' : `Open menu${waiting > 0 ? `, ${waiting} new reviews` : ''}`}
         >
           {menuOpen ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
+          {!menuOpen && waiting > 0 && <span className="adm-side__dot" aria-hidden />}
         </button>
         <button type="button" className="adm-side__auto" onClick={() => setAutoOpen(true)}>
           <Workflow size={18} aria-hidden />
@@ -306,6 +347,11 @@ export const AdminApp: React.FC<{
               <Icon size={18} aria-hidden />
               <span>{label}</span>
               {id === 'questions' && reviewCount > 0 && <b className="adm-side__count">{reviewCount}</b>}
+              {id === 'reviews' && waiting > 0 && (
+                <b className="adm-side__count is-alert" aria-label={`${waiting} waiting for approval`}>
+                  {waiting > 99 ? '99+' : waiting}
+                </b>
+              )}
               {id === 'practice' && practiceCount > 0 && <b className="adm-side__count">{practiceCount}</b>}
             </button>
           ))}
@@ -342,6 +388,7 @@ export const AdminApp: React.FC<{
           />
         )}
         {section === 'practice' && <AdminPractice nav={nav} />}
+        {section === 'examlinks' && <AdminExamLinks nav={nav} mode={mode} />}
         {section === 'import' && <AdminImport key={importPreset.n} nav={nav} preset={importPreset.value} />}
         {section === 'postutme' && <AdminPostUtme nav={nav} />}
         {section === 'courses' && <AdminCourses nav={nav} />}

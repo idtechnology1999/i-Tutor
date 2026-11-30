@@ -33,6 +33,8 @@ export type AppView =
   | 'institution'
   | 'goals'
   | 'permissions'
+  // An exam link an admin shared: /take/<code>.
+  | 'take'
   // A page made in the CMS: every address the app doesn't know.
   | 'page';
 
@@ -58,6 +60,7 @@ export const VIEW_PATHS: Record<AppView, string> = {
   institution: '/onboarding/institution',
   goals: '/onboarding/goals',
   permissions: '/onboarding/permissions',
+  take: '/take',
   page: '/page',
 };
 
@@ -218,6 +221,7 @@ export const viewForPath = (pathname: string): AppView => {
   if (path === '/admin' || path.startsWith('/admin/') || path === '/cms' || path.startsWith('/cms/')) return 'admin';
   // /syllabus/jamb/english/2010 and /past-questions/…: Past questions on that paper.
   if (isPaperPath(path)) return 'syllabus';
+  if (path.startsWith('/take/')) return 'take';
   return PATH_VIEWS[path] ?? ALIASES[path] ?? 'page';
 };
 

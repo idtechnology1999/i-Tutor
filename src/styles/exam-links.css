@@ -1,0 +1,174 @@
+/* ---------------------------------------------------------------------------
+   Exam links: the page a shared link opens (/take/<code>), and Admin → Exam links.
+   ------------------------------------------------------------------------- */
+
+.take {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 28px 16px 32px;
+  background: var(--slate-100);
+  color: var(--text);
+}
+
+.take__card {
+  width: 100%;
+  max-width: 520px;
+  display: grid;
+  gap: 18px;
+  padding: clamp(20px, 5vw, 34px);
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: #fff;
+}
+
+.take__card h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2rem);
+  line-height: 1.18;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.take__group {
+  margin: 0 0 -10px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--orange-700);
+}
+
+.take__lead { margin: 0; line-height: 1.55; color: var(--text-soft); }
+
+.take__facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.take__facts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--teal-50);
+  color: var(--teal-900);
+  font-size: 0.875rem;
+}
+.take__facts svg { flex: none; }
+
+.take__subjects { margin: 0; padding: 0; list-style: none; }
+.take__subjects li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--rule);
+}
+.take__subjects li:last-child { border-bottom: 0; }
+.take__subjects span { font-weight: 600; color: var(--ink); }
+.take__subjects b { font-weight: 500; color: var(--text-muted); }
+
+.take__actions { display: grid; gap: 12px; }
+.take__notice { margin: 0; font-size: 0.9375rem; line-height: 1.5; color: var(--text-soft); }
+.take__problem {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-size: 0.9375rem;
+}
+.take__google { display: flex; flex-direction: column; align-items: center; min-height: 44px; }
+.take__switch {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.take__foot { margin: 0; font-size: 0.8125rem; color: var(--text-muted); }
+
+/* After the exam: set up the account, or look around. */
+.take-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-color: var(--orange-200);
+  background: var(--orange-50);
+}
+.take-next h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.take-next p { margin: 0; line-height: 1.5; color: var(--text-soft); }
+.take-next__actions { display: grid; flex: none; gap: 10px; }
+
+@media (max-width: 720px) {
+  .take-next { flex-direction: column; align-items: stretch; }
+}
+
+/* Admin → Exam links ------------------------------------------------------- */
+
+.adm-side__count.is-alert { background: var(--bad); color: #fff; }
+.adm-side__menu { position: relative; }
+.adm-side__dot {
+  position: absolute;
+  top: 7px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--bad);
+}
+
+.xl-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.xl-groups button {
+  display: grid;
+  gap: 3px;
+  padding: 12px;
+  border: 1px solid var(--rule-2);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+}
+.xl-groups button.is-on { border-color: var(--brand); background: var(--brand-tint); box-shadow: inset 0 0 0 1px var(--brand); }
+.xl-groups small { color: var(--ink-3); line-height: 1.4; }
+
+.xl-empty { color: var(--ink-3); }
+.xl-list { display: grid; gap: 14px; }
+.adm-card.xl { display: grid; gap: 14px; border: 1px solid var(--rule); background: #fff; }
+.xl__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.xl__head > div { display: grid; gap: 3px; min-width: 0; }
+.xl__head strong { font-size: 1.0625rem; color: var(--ink); overflow-wrap: anywhere; }
+.xl__head small { color: var(--ink-3); }
+.xl__head .adm-chip { flex: none; }
+
+.xl__address { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px; background: var(--mist); }
+.xl__address code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; color: var(--ink); }
+
+.xl__stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0; }
+.xl__stats dt { font-size: 0.8125rem; color: var(--ink-3); }
+.xl__stats dd { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.xl__actions { justify-content: flex-start; }
+.xl__actions a { text-decoration: none; }
+
+.xl-table { overflow-x: auto; border: 1px solid var(--rule); border-radius: 16px; background: #fff; }
+.xl-table table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.xl-table th { padding: 12px; background: var(--mist); color: var(--ink-3); font-size: 0.8125rem; text-align: left; white-space: nowrap; }
+.xl-table td { padding: 12px; border-top: 1px solid var(--rule); vertical-align: top; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.xl-table td strong,
+.xl-table td small { display: block; }
+.xl-table td small { color: var(--ink-3); }
+
+@media (max-width: 560px) {
+  .xl-groups { grid-template-columns: 1fr; }
+  .xl__stats { grid-template-columns: 1fr 1fr; }
+}
