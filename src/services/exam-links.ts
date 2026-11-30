@@ -18,8 +18,8 @@ export interface ExamLinkInfo {
     name: string;
     /** Signed in with Google (needed to start). */
     google: boolean;
-    /** 'used': this account took its one exam on another link. */
-    state: 'new' | 'running' | 'done' | 'used';
+    /** On this link: each link can be taken once. */
+    state: 'new' | 'running' | 'done';
   } | null;
 }
 
@@ -42,8 +42,21 @@ export interface Sitting {
 
 export const getExamLink = (code: string) => api<ExamLinkInfo>(`/api/exam-links/${encodeURIComponent(code)}`);
 
+/** Counts this device once as having opened the link. */
+export function countOpen(code: string) {
+  const key = `itutor-link-opened-${code}`;
+  try {
+    if (window.localStorage.getItem(key)) return;
+    window.localStorage.setItem(key, '1');
+  } catch {
+    return; // storage blocked: not counted, rather than counted on every visit
+  }
+  void api(`/api/exam-links/${encodeURIComponent(code)}/open`, { method: 'POST', body: {} }).catch(() => undefined);
+}
+
 /** Starts the exam; or, when it was started before, carries on or shows the result. */
-export const startExamLink = (code: string) => api<Sitting>(`/api/exam-links/${encodeURIComponent(code)}/start`, { method: 'POST', body: {}, timeout: 40_000 });
+export const startExamLink = (code: string, school = '') =>
+  api<Sitting>(`/api/exam-links/${encodeURIComponent(code)}/start`, { method: 'POST', body: { school }, timeout: 40_000 });
 
 export const saveSitting = (id: string, answers: Record<string, string>) =>
   api<void>(`/api/exam-links/attempts/${id}/answers`, { method: 'PUT', body: { answers } });
@@ -62,40 +75,71 @@ export interface AdminExamLink {
   open: boolean;
   /** Switched off, or past its closing time. */
   closed: boolean;
-  once: 'ever' | 'link';
   closesAt: string | null;
   createdBy: string;
   createdAt: string;
+  /** Devices that opened it. */
+  opens: number;
   finished: number;
   running: number;
   average: number | null;
   best: number | null;
 }
 
-export interface ExamLinkResult {
+export interface LinkStudent {
   id: string;
   name: string;
   email: string;
   photo: string;
   gender: 'female' | 'male' | '';
+  /** What they typed before starting (optional). */
+  school: string;
+  /** The university and course on their profile, when set up. */
+  target: string;
+  course: string;
   setUp: boolean;
   newStudent: boolean;
+  premium: boolean;
   status: 'running' | 'done';
   timeUp: boolean;
+  minutes: number;
   answered: number;
   total: number;
   correct: number;
   score: number;
   perSubject: SubjectScore[];
+  weak: Array<{ subject: string; topic: string; missed: number }>;
+  /** After starting this exam. */
+  aiUsed: number;
+  practised: number;
+  minutesOnSite: number;
+  review: { rating: number; text: string } | null;
+  lastActiveAt: string;
+  otherLinks: Array<{ title: string; score: number | null }>;
+  messages: Array<{ subject: string; text: string; status: 'sending' | 'sent' | 'failed'; sentBy: string; at: string }>;
   startedAt: string;
   submittedAt: string | null;
+}
+
+export interface LinkReport {
+  opens: number;
+  started: number;
+  finished: number;
+  setUp: number;
+  reviewed: number;
+  usedAi: number;
+  average: number | null;
+  best: number | null;
+  subjects: Array<{ subject: string; average: number }>;
+  schools: Array<{ school: string; students: number; average: number | null }>;
+  students: LinkStudent[];
 }
 
 export const linkAddress = (code: string) => `${window.location.origin}/take/${code}`;
 
 export const listExamLinks = () => api<AdminExamLink[]>('/api/admin/exam-links');
 
-export const createExamLink = (link: { title: string; group: string; subjects: string[]; once: 'ever' | 'link'; closesAt: string | null }) =>
+export const createExamLink = (link: { title: string; group: string; subjects: string[]; closesAt: string | null }) =>
   api<{ id: string; code: string }>('/api/admin/exam-links', { method: 'POST', body: link });
 
 export const updateExamLink = (id: string, patch: { title?: string; open?: boolean; closesAt?: string | null }) =>
@@ -103,4 +147,13 @@ export const updateExamLink = (id: string, patch: { title?: string; open?: boole
 
 export const deleteExamLink = (id: string) => api<void>(`/api/admin/exam-links/${id}`, { method: 'DELETE' });
 
-export const examLinkResults = (id: string) => api<ExamLinkResult[]>(`/api/admin/exam-links/${id}/results`);
+export const examLinkReport = (id: string) => api<LinkReport>(`/api/admin/exam-links/${id}/report`, { timeout: 40_000 });
+
+export type Tone = 'encourage' | 'congratulate' | 'advise';
+
+/** The AI drafts an email about the result ({name} and {score} are filled in when it's sent). */
+export const draftMessage = (id: string, body: { attemptIds: string[]; note: string; tone: Tone }) =>
+  api<{ subject: string; text: string }>(`/api/admin/exam-links/${id}/draft`, { method: 'POST', body, timeout: 60_000 });
+
+export const sendMessage = (id: string, body: { attemptIds: string[]; subject: string; text: string }) =>
+  api<{ sent: number; failed: number; queued: number; skipped: number }>(`/api/admin/exam-links/${id}/message`, { method: 'POST', body, timeout: 60_000 });

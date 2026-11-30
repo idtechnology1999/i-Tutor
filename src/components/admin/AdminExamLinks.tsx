@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Copy, Download, ExternalLink, LoaderCircle, Lock, LockOpen, MessageCircle, Plus, Trash2, Users, X } from 'lucide-react';
+import { Copy, ExternalLink, LoaderCircle, Lock, LockOpen, MessageCircle, Plus, Trash2, Users, X } from 'lucide-react';
 import { CMS_SUBJECTS, useCms } from '../../lib/cms';
-import { downloadCsv } from '../../lib/report-export';
-import { createExamLink, deleteExamLink, examLinkResults, linkAddress, listExamLinks, updateExamLink } from '../../services/exam-links';
-import type { AdminExamLink, ExamLinkResult } from '../../services/exam-links';
+import { createExamLink, deleteExamLink, linkAddress, listExamLinks, updateExamLink } from '../../services/exam-links';
+import type { AdminExamLink } from '../../services/exam-links';
+import { AdminLinkReport } from './AdminLinkReport';
 import type { AdminNav } from './AdminApp';
 import { PageHead } from './AdminApp';
 
@@ -21,9 +21,6 @@ const GROUPS = [
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
 const moment = (iso: string) => new Date(iso).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-/** Students choose their own names: one starting with = must not run as a formula in Excel. */
-const plain = (s: string) => (/^[=+\-@	]/.test(s) ? `'${s}` : s);
-
 /* ----------------------------------------------------------------- Create */
 
 const NewLink: React.FC<{ onClose: () => void; onMade: (code: string) => void }> = ({ onClose, onMade }) => {
@@ -33,7 +30,6 @@ const NewLink: React.FC<{ onClose: () => void; onMade: (code: string) => void }>
   const [title, setTitle] = useState('Science JAMB Mock Exam');
   /** Until the admin types their own title, it follows the group. */
   const [ownTitle, setOwnTitle] = useState(false);
-  const [once, setOnce] = useState<'ever' | 'link'>('ever');
   const [closes, setCloses] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -72,7 +68,7 @@ const NewLink: React.FC<{ onClose: () => void; onMade: (code: string) => void }>
     if (new Set(subjects).size !== 4) return setError('Choose three different subjects besides English.');
     setBusy(true);
     setError('');
-    createExamLink({ title: title.trim(), group, subjects, once, closesAt: closes ? new Date(closes).toISOString() : null })
+    createExamLink({ title: title.trim(), group, subjects, closesAt: closes ? new Date(closes).toISOString() : null })
       .then((r) => onMade(r.code))
       .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
@@ -152,13 +148,6 @@ const NewLink: React.FC<{ onClose: () => void; onMade: (code: string) => void }>
             />
           </label>
           <label className="adm-field">
-            <span>How many times can one account take it?</span>
-            <select className="adm-input" value={once} onChange={(e) => setOnce(e.target.value as 'ever' | 'link')}>
-              <option value="ever">Once ever: not if they’ve taken any exam link before</option>
-              <option value="link">Once on this link, even if they’ve taken another</option>
-            </select>
-          </label>
-          <label className="adm-field">
             <span>Closes on (optional)</span>
             <input className="adm-input" type="datetime-local" value={closes} onChange={(e) => setCloses(e.target.value)} />
           </label>
@@ -173,120 +162,6 @@ const NewLink: React.FC<{ onClose: () => void; onMade: (code: string) => void }>
           </button>
         </footer>
       </aside>
-    </div>
-  );
-};
-
-/* ---------------------------------------------------------------- Results */
-
-const Results: React.FC<{ link: AdminExamLink; onBack: () => void }> = ({ link, onBack }) => {
-  const [rows, setRows] = useState<ExamLinkResult[] | null>(null);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let live = true;
-    examLinkResults(link.id)
-      .then((r) => live && setRows(r))
-      .catch((e: Error) => live && setError(e.message));
-    return () => {
-      live = false;
-    };
-  }, [link.id]);
-
-  const scoreOf = (r: ExamLinkResult, s: string) => r.perSubject.find((p) => p.subject === s)?.score ?? '';
-
-  const download = () =>
-    rows &&
-    downloadCsv(`i-tutor-${link.code}-results.csv`, [
-      ['Name', 'Email', 'Score (400)', ...link.subjects, 'Correct', 'Questions', 'Answered', 'Status', 'New student', 'Set up account', 'Started', 'Submitted'],
-      ...rows.map((r) => [
-        plain(r.name),
-        plain(r.email),
-        r.status === 'done' ? r.score : '',
-        ...link.subjects.map((s) => scoreOf(r, s)),
-        r.status === 'done' ? r.correct : '',
-        r.total,
-        r.answered,
-        r.status === 'done' ? (r.timeUp ? 'Time up' : 'Submitted') : 'Writing now',
-        r.newStudent ? 'Yes' : 'No',
-        r.setUp ? 'Yes' : 'No',
-        new Date(r.startedAt).toLocaleString('en-NG'),
-        r.submittedAt ? new Date(r.submittedAt).toLocaleString('en-NG') : '',
-      ]),
-    ]);
-
-  return (
-    <div className="adm-page">
-      <PageHead
-        title={link.title}
-        sub={`${link.subjects.join(', ')}. Highest score first.`}
-        actions={
-          <>
-            <button type="button" className="adm-btn" onClick={onBack}>
-              <ArrowLeft size={16} aria-hidden /> All links
-            </button>
-            <button type="button" className="adm-btn adm-btn--primary" onClick={download} disabled={!rows?.length}>
-              <Download size={16} aria-hidden /> Download
-            </button>
-          </>
-        }
-      />
-      {error && <p className="adm-error">{error}</p>}
-      {!rows && !error && (
-        <p className="adm-muted">
-          <LoaderCircle size={14} className="adm-spin" aria-hidden /> Loading…
-        </p>
-      )}
-      {rows?.length === 0 && <div className="adm-card xl-empty">Nobody has started this exam yet.</div>}
-      {!!rows?.length && (
-        <div className="xl-table">
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Student</th>
-                <th>Score</th>
-                {link.subjects.map((s) => (
-                  <th key={s}>{s}</th>
-                ))}
-                <th>Account</th>
-                <th>Started</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={r.id}>
-                  <td>{i + 1}</td>
-                  <td>
-                    <strong>{r.name}</strong>
-                    <small>{r.email}</small>
-                  </td>
-                  <td>
-                    {r.status === 'done' ? (
-                      <>
-                        <strong>{r.score}/400</strong>
-                        <small>
-                          {r.correct} of {r.total} right{r.timeUp ? ', time up' : ''}
-                        </small>
-                      </>
-                    ) : (
-                      <span className="adm-chip is-draft">Writing now</span>
-                    )}
-                  </td>
-                  {link.subjects.map((s) => (
-                    <td key={s}>{scoreOf(r, s)}</td>
-                  ))}
-                  <td>
-                    {r.setUp ? <span className="adm-chip is-live">Set up</span> : <span className="adm-chip is-draft">Not set up</span>}
-                    {r.newStudent && <small>New student</small>}
-                  </td>
-                  <td>{moment(r.startedAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 };
@@ -328,13 +203,13 @@ export const AdminExamLinks: React.FC<{ nav: AdminNav; mode: 'live' | 'demo' }> 
   const message = (l: AdminExamLink) =>
     `${l.title}: a free JAMB mock exam on i-Tutor (${l.subjects.join(', ')}). 180 questions, 2 hours, one attempt. Sign in with Google and start:\n${linkAddress(l.code)}`;
 
-  if (viewing) return <Results link={viewing} onBack={() => setViewing(null)} />;
+  if (viewing) return <AdminLinkReport link={viewing} nav={nav} onBack={() => setViewing(null)} />;
 
   return (
     <div className="adm-page">
       <PageHead
         title="Exam links"
-        sub="Share a full JAMB exam with one link. Students sign in with Google and take it once. Each gets their own random past questions."
+        sub="Share a full JAMB exam with one link. Students sign in with Google and take each link once, with their own random past questions. Send as many links as you like."
         actions={
           <button type="button" className="adm-btn adm-btn--primary" onClick={() => setMaking(true)} disabled={mode !== 'live'}>
             <Plus size={16} aria-hidden /> New exam link
@@ -374,6 +249,10 @@ export const AdminExamLinks: React.FC<{ nav: AdminNav; mode: 'live' | 'demo' }> 
 
             <dl className="xl__stats">
               <div>
+                <dt>Opened</dt>
+                <dd>{l.opens}</dd>
+              </div>
+              <div>
                 <dt>Finished</dt>
                 <dd>{l.finished}</dd>
               </div>
@@ -391,13 +270,13 @@ export const AdminExamLinks: React.FC<{ nav: AdminNav; mode: 'live' | 'demo' }> 
               </div>
             </dl>
             <p className="adm-muted">
-              {l.once === 'ever' ? 'Once ever per account' : 'Once per account on this link'}
+              Each student can take this link once
               {l.closesAt ? ` · ${l.closed ? 'closed' : 'closes'} ${moment(l.closesAt)}` : ''}
             </p>
 
             <div className="adm-row-actions xl__actions">
               <button type="button" className="adm-btn adm-btn--primary" onClick={() => setViewing(l)}>
-                <Users size={16} aria-hidden /> Results
+                <Users size={16} aria-hidden /> Results & messages
               </button>
               <a className="adm-btn" href={`https://wa.me/?text=${encodeURIComponent(message(l))}`} target="_blank" rel="noopener noreferrer">
                 <MessageCircle size={16} aria-hidden /> WhatsApp

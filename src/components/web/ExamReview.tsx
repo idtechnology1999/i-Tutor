@@ -37,6 +37,8 @@ interface Props {
   askRating?: boolean;
   /** Shown after the corrections (an exam link's next step). */
   aside?: React.ReactNode;
+  /** Show it right under the score instead. */
+  asideFirst?: boolean;
 }
 
 const ScoreRing: React.FC<{ pct: number }> = ({ pct }) => {
@@ -74,6 +76,7 @@ export const ExamReview: React.FC<Props> = ({
   eyebrow,
   askRating = false,
   aside,
+  asideFirst = false,
 }) => {
   const isRight = (q: DiagnosticQuestion) => answers[q.id] === q.correctAnswer;
   const isSkipped = (q: DiagnosticQuestion) => !answers[q.id];
@@ -192,6 +195,8 @@ export const ExamReview: React.FC<Props> = ({
           )}
         </div>
       </section>
+
+      {asideFirst && aside}
 
       {/* Rate i-Tutor: asked once, right after the result. */}
       {askRating && <RateUsCard />}
@@ -331,7 +336,7 @@ export const ExamReview: React.FC<Props> = ({
         </section>
       )}
 
-      {aside}
+      {!asideFirst && aside}
 
       <div className="xr-actions">
         <button type="button" className="ui-btn ui-btn--ghost" onClick={onExit}>

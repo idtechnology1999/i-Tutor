@@ -3,7 +3,7 @@ import { ArrowRight, Clock3, Copy, ListChecks, ShieldCheck, Sparkles } from 'luc
 import type { UserProfile } from '../../types';
 import { tutorById } from '../../data/tutors';
 import { googleEnabled, googleSignIn } from '../../services/auth';
-import { getExamLink, startExamLink } from '../../services/exam-links';
+import { countOpen, getExamLink, startExamLink } from '../../services/exam-links';
 import type { ExamLinkInfo, Sitting } from '../../services/exam-links';
 import { useCredits } from '../../services/credits';
 import { GoogleSignInButton } from '../screens/web/shared';
@@ -44,8 +44,11 @@ export const TakeExamView: React.FC<Props> = ({ code, profile, onSignedIn, onSig
   const [info, setInfo] = useState<ExamLinkInfo | null>(null);
   const [sitting, setSitting] = useState<Sitting | null>(null);
   const [error, setError] = useState('');
+  /** Came back to a link they've already taken: the score, then the invitation. */
+  const [returning, setReturning] = useState(false);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const [school, setSchool] = useState('');
   const [copied, setCopied] = useState(false);
   const [blocked] = useState(inAppBrowser);
   const credits = useCredits();
@@ -55,7 +58,10 @@ export const TakeExamView: React.FC<Props> = ({ code, profile, onSignedIn, onSig
     try {
       const next = await getExamLink(code);
       // Already under way, or finished: straight back into it.
-      if (next.me?.google && (next.me.state === 'running' || next.me.state === 'done')) setSitting(await startExamLink(code));
+      if (next.me?.google && next.me.state !== 'new') {
+        setReturning(next.me.state === 'done');
+        setSitting(await startExamLink(code));
+      }
       setInfo(next);
     } catch (e) {
       setError((e as Error).message);
@@ -65,6 +71,12 @@ export const TakeExamView: React.FC<Props> = ({ code, profile, onSignedIn, onSig
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Counted only when the link is real.
+  const real = Boolean(info);
+  useEffect(() => {
+    if (real) countOpen(code);
+  }, [real, code]);
 
   useEffect(() => {
     if (info) document.title = `${info.title} — i-Tutor`;
@@ -89,7 +101,7 @@ export const TakeExamView: React.FC<Props> = ({ code, profile, onSignedIn, onSig
   const start = () => {
     setBusy(true);
     setProblem('');
-    startExamLink(code)
+    startExamLink(code, school.trim())
       .then(setSitting)
       .catch((e: Error) => setProblem(e.message))
       .finally(() => setBusy(false));
@@ -152,17 +164,23 @@ export const TakeExamView: React.FC<Props> = ({ code, profile, onSignedIn, onSig
         backLabel={setUp ? 'Go to my dashboard' : 'Visit i-Tutor'}
         onUpgrade={onUpgrade}
         askRating
+        asideFirst={returning}
         aside={
           <section className="ui-card take-next">
             <div>
-              <h2>{setUp ? 'Keep practising on i-Tutor' : `Well done, ${name.split(' ')[0] || 'there'}. Keep going!`}</h2>
+              <h2>{returning ? 'You’ve already taken this exam' : setUp ? 'Keep practising on i-Tutor' : `Well done, ${name.split(' ')[0] || 'there'}. Keep going!`}</h2>
+              {returning && sitting.result && (
+                <p className="take-next__score">
+                  You scored <b>{sitting.result.score}</b> out of 400. Each exam link can be taken once.
+                </p>
+              )}
               <p>
                 {credits && credits.plan === 'free'
-                  ? `You have ${credits.left} of ${credits.total} free AI explanations. Use them on the questions you missed above. `
+                  ? `You have ${credits.left} of ${credits.total} free AI explanations to use on the questions you missed. `
                   : ''}
                 {setUp
-                  ? 'More JAMB practice exams and past questions are waiting on your dashboard.'
-                  : 'Set up your account in a few taps to practise as many JAMB exams and past questions as you like, and see your weak topics.'}
+                  ? 'Unlimited free practice exams and past questions are waiting on your dashboard.'
+                  : 'Set up your account on i-Tutor for unlimited free practice exams and past questions, and see your weak topics.'}
               </p>
             </div>
             <div className="take-next__actions">
@@ -219,17 +237,7 @@ export const TakeExamView: React.FC<Props> = ({ code, profile, onSignedIn, onSig
         </p>
       )}
 
-      {me?.state === 'used' ? (
-        <div className="take__actions">
-          <p className="take__notice">You’ve already taken an exam with an i-Tutor link. Each account gets one, but you can keep practising on i-Tutor.</p>
-          <button type="button" className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" onClick={profile.selectedSubjects.length ? onDashboard : onSetUp}>
-            {profile.selectedSubjects.length ? 'Go to my dashboard' : 'Set up my account'}
-          </button>
-          <button type="button" className="take__switch" onClick={switchAccount} disabled={busy}>
-            Not {me.name.split(' ')[0]}? Use another account
-          </button>
-        </div>
-      ) : info.closed ? (
+      {info.closed ? (
         <div className="take__actions">
           <p className="take__notice">This exam has closed. You can still practise for JAMB on i-Tutor.</p>
           <button type="button" className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" onClick={onHome}>
@@ -239,8 +247,12 @@ export const TakeExamView: React.FC<Props> = ({ code, profile, onSignedIn, onSig
       ) : me?.google ? (
         <div className="take__actions">
           <p className="take__notice">
-            The clock starts when you press Start and doesn’t stop, even if you close the page. Your answers save as you go. Your name, email and score are shared with the i-Tutor team.
+            The clock starts when you press Start and doesn’t stop, even if you close the page. Your answers save as you go. The i-Tutor team sees your name, email, school and score, and may email you about your result.
           </p>
+          <label className="take__school">
+            <span>Your school (optional)</span>
+            <input value={school} maxLength={100} onChange={(e) => setSchool(e.target.value)} placeholder="e.g. Queen’s College, Lagos" autoComplete="organization" />
+          </label>
           <button type="button" className="ui-btn ui-btn--primary ui-btn--lg ui-btn--block" onClick={start} disabled={busy}>
             {busy ? 'Preparing your questions…' : 'Start exam'}
           </button>
