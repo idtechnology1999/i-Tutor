@@ -242,9 +242,15 @@ ${n.sourceUrl ? `<p>Source: <a href="${esc(n.sourceUrl)}" rel="nofollow noopener
   const indexFile = path.join(DIST, 'index.html');
   const index = await readFile(indexFile, 'utf8');
   const names = live.map((e) => e.label);
+  // The real numbers in the page itself, for search engines and link previews.
+  const stats = await get('/api/stats').catch(() => null);
+  const counts =
+    stats && stats.questions > 0
+      ? `<p>${stats.questions.toLocaleString('en-NG')} past questions with answers in ${stats.subjects} subjects${stats.jambYears ? `, with JAMB papers from ${stats.jambYears[0]} to ${stats.jambYears[1]}` : ''}. ${stats.students.toLocaleString('en-NG')} students registered.</p>\n`
+      : '';
   const homeText = `<div class="prerender"><h1>i-Tutor: ${esc(names.join(', '))} past questions, CBT practice and an AI tutor</h1>
 <p>Real past questions with answers, timed CBT practice exams, and an AI tutor that explains every answer step by step. Built for Nigerian students.</p>
-<ul>${[...byExam.entries()].map(([url, list]) => `<li><a href="${url}">${esc(name(list[0]))} past questions</a></li>`).join('')}</ul>
+${counts}<ul>${[...byExam.entries()].map(([url, list]) => `<li><a href="${url}">${esc(name(list[0]))} past questions</a></li>`).join('')}</ul>
 <p><a href="/register">Start practising free</a></p></div>`;
   if (index.includes('<div id="root"></div>')) await writeFile(indexFile, index.replace('<div id="root"></div>', `<div id="root">${homeText}</div>`));
 

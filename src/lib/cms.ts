@@ -261,7 +261,11 @@ export function syncQuestions(scope: 'student' | 'admin' = syncScope): Promise<v
   syncScope = scope;
   // The practice bank isn't loaded whole: students get random sets, and
   // Admin → Practice questions pages through it (services/practice).
-  return api<CmsQuestion[]>(scope === 'admin' ? '/api/admin/questions?bank=past' : '/api/questions')
+  // The whole bank is about 2 MB: on slow mobile data it needs more than the
+  // usual 20 seconds, and one more try before giving up.
+  const fetchBank = () => api<CmsQuestion[]>(scope === 'admin' ? '/api/admin/questions?bank=past' : '/api/questions', { timeout: 120_000 });
+  return fetchBank()
+    .catch(() => new Promise<void>((r) => window.setTimeout(r, 3000)).then(fetchBank))
     .then((rows) => {
       questionsReady = true;
       state = { ...state, questions: rows };

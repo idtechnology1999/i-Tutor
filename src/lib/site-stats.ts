@@ -36,35 +36,83 @@ export function siteStats(bank: CmsQuestion[], students: number | null = null): 
   };
 }
 
-/** The live numbers, or null while the bank is still loading. */
+/* The numbers come from /api/stats: a few hundred bytes counted by the server,
+   instead of waiting for the whole question bank (about 2 MB, which on a slow
+   phone could take long enough to fail and show 0). The last numbers are kept
+   on this device, so a repeat visit shows them at once. An older server that
+   only counts students: the numbers come from the bank, once it's loaded. */
+
+interface ServerNumbers {
+  questions?: number;
+  jambYears?: [number, number] | null;
+  years?: number;
+  subjects?: number;
+  exams?: number;
+  examNames?: string[];
+  schools?: number;
+  students: number;
+}
+
+const SAVED = 'itutor-site-stats';
+
+const fromServer = (n: ServerNumbers): SiteStats | null =>
+  typeof n.questions === 'number' && n.questions > 0
+    ? {
+        questions: number(n.questions),
+        jambYears: !n.jambYears ? '—' : n.jambYears[0] === n.jambYears[1] ? String(n.jambYears[0]) : `${n.jambYears[0]}–${n.jambYears[1]}`,
+        years: number(n.years ?? 0),
+        subjects: number(n.subjects ?? 0),
+        exams: number(n.exams ?? 0),
+        examNames: n.examNames?.join(', ') || '—',
+        schools: number(n.schools ?? 0),
+        students: number(n.students),
+      }
+    : null;
+
+const savedStats = (): SiteStats | null => {
+  try {
+    return JSON.parse(window.localStorage.getItem(SAVED) ?? 'null') as SiteStats | null;
+  } catch {
+    return null;
+  }
+};
+
+/* Fetched once per visit and shared. */
+let numbersOnce: Promise<ServerNumbers | null> | null = null;
+const loadNumbers = () =>
+  (numbersOnce ??= isLive
+    ? api<ServerNumbers>('/api/stats', { timeout: 15_000 }).catch(() => null)
+    : Promise.resolve(null));
+
+/** The live numbers, or null while they're still on their way (shown as "—", never 0). */
 export function useSiteStats(): SiteStats | null {
   const { questions } = useCms();
   const ready = useQuestionsReady();
-  const students = useStudentCount();
-  return ready ? siteStats(questions, students) : null;
-}
-
-/* Registered students, from /api/stats: fetched once per visit and shared. */
-let studentsOnce: Promise<number | null> | null = null;
-const loadStudents = () =>
-  (studentsOnce ??= isLive
-    ? api<{ students: number }>('/api/stats', { timeout: 8000 })
-        .then((r) => r.students)
-        .catch(() => null)
-    : Promise.resolve(null));
-
-function useStudentCount() {
-  const [n, setN] = useState<number | null>(null);
+  const [server, setServer] = useState<ServerNumbers | null>(null);
+  const [saved] = useState(savedStats);
   useEffect(() => {
     let on = true;
-    void loadStudents().then((v) => {
-      if (on) setN(v);
+    void loadNumbers().then((n) => {
+      if (on) setServer(n);
     });
     return () => {
       on = false;
     };
   }, []);
-  return n;
+
+  const counted = server ? fromServer(server) : null;
+  useEffect(() => {
+    if (!counted) return;
+    try {
+      window.localStorage.setItem(SAVED, JSON.stringify(counted));
+    } catch {
+      /* not kept: the next visit waits for the numbers again */
+    }
+  }, [counted]);
+  if (counted) return counted;
+  // An empty bank means it didn't load (the live site always has questions): not "0".
+  const fromBank = ready && questions.length ? siteStats(questions, server?.students ?? null) : null;
+  return fromBank ?? saved;
 }
 
 const TOKEN = /\{(questions|jambYears|years|subjects|exams|examNames|schools|students)\}/g;
