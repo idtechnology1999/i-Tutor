@@ -121,13 +121,11 @@ function initCountUps(root: ParentNode) {
     );
   }
 
+  // The real number stays on the page until it counts up in view. (It used to
+  // be set to 0 first, so search engines, link previews and anyone who hadn't
+  // scrolled down yet saw "0 past questions".)
   targets.forEach((el) => {
     el.dataset.countBound = 'true';
-    const grouped = el.dataset.countGroup === 'true';
-    const decimals = Number(el.dataset.countDecimals ?? '0');
-    el.textContent = `${el.dataset.countPrefix ?? ''}${
-      grouped ? '0' : (0).toFixed(decimals)
-    }${el.dataset.countSuffix ?? ''}`;
     countObserver?.observe(el);
   });
 }
