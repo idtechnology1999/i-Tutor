@@ -298,13 +298,17 @@ let paperIndex: PaperInfo[] | null = null;
 let bankVersion = '';
 
 function syncIndex(): Promise<void> {
-  // A server from before the version sent the list on its own.
-  const get = () => api<{ version: string; papers: PaperInfo[] } | PaperInfo[]>('/api/questions/index', { timeout: 30_000 });
+  // Not "/api/questions/index": Vercel's clean addresses redirect any address
+  // ending in /index (to /api/questions, the whole bank). vercel.json sends
+  // this one to the server's index, and the server answers to it as well.
+  const get = () => api<{ version: string; papers: PaperInfo[] }>('/api/question-papers', { timeout: 30_000 });
   return get()
     .catch(() => new Promise<void>((r) => window.setTimeout(r, 3000)).then(get))
     .then((index) => {
-      paperIndex = Array.isArray(index) ? index : index.papers;
-      bankVersion = Array.isArray(index) ? '' : index.version;
+      // Anything else (a redirect to the whole bank, an old server) isn't an index: the pages fall back.
+      if (!index || !Array.isArray(index.papers)) throw new Error('The question list couldn’t be loaded. Please refresh.');
+      paperIndex = index.papers;
+      bankVersion = typeof index.version === 'string' ? index.version : '';
     })
     .catch((error: Error) => report(error.message))
     .finally(() => {

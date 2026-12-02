@@ -13,6 +13,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/question-papers",
+      "destination": "https://api.i-tutor.com.ng/api/questions/index"
+    },
+    {
       "source": "/api/:path*",
       "destination": "https://api.i-tutor.com.ng/api/:path*"
     },
