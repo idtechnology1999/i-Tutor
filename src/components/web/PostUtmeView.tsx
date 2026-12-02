@@ -1,6 +1,6 @@
 import React from 'react';
 import { BookOpenCheck, Landmark, MapPin, Pencil, Play } from 'lucide-react';
-import { useCms } from '../../lib/cms';
+import { usePaperIndex } from '../../lib/cms';
 import { findInstitution } from '../../data/nigerian-curriculum';
 import type { UserProfile } from '../../types';
 import { PageBanner } from './PageBanner';
@@ -15,7 +15,7 @@ interface Props {
 
 /** Post-UTME for the one school the student chose at registration. */
 export const PostUtmeView: React.FC<Props> = ({ profile, onStart, onBrowse, onChangeSchool }) => {
-  const { questions } = useCms();
+  const papers = usePaperIndex();
   const school = findInstitution(profile.targetInstitution);
 
   if (!school) {
@@ -35,9 +35,10 @@ export const PostUtmeView: React.FC<Props> = ({ profile, onStart, onBrowse, onCh
     );
   }
 
-  const qs = questions.filter((q) => q.status === 'published' && q.examType === 'Post-UTME' && q.school === school.shortName);
-  const subjects = [...new Set(qs.map((q) => q.subject))].sort();
-  const years = [...new Set(qs.map((q) => q.year).filter((y): y is number => y !== null))].sort((a, b) => b - a);
+  const mine = (papers ?? []).filter((p) => p.exam === 'Post-UTME' && p.school === school.shortName);
+  const total = mine.reduce((n, p) => n + p.count, 0);
+  const subjects = [...new Set(mine.map((p) => p.subject))].sort();
+  const years = [...new Set(mine.map((p) => p.year).filter((y): y is number => y !== null))].sort((a, b) => b - a);
 
   return (
     <div className="ui-page pu">
@@ -58,12 +59,12 @@ export const PostUtmeView: React.FC<Props> = ({ profile, onStart, onBrowse, onCh
       />
 
       <section className="pu__card">
-        {qs.length ? (
+        {total ? (
           <>
             <h2>Past questions</h2>
             <ul className="pu__subjects">
               {subjects.map((s) => {
-                const n = qs.filter((q) => q.subject === s).length;
+                const n = mine.filter((p) => p.subject === s).reduce((sum, p) => sum + p.count, 0);
                 return (
                   <li key={s}>
                     <span>{s}</span>

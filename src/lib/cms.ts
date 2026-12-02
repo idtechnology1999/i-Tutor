@@ -1,5 +1,5 @@
 import { isBySchool, onExamsChange } from './exams';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { DiagnosticQuestion } from '../types';
 import { DIAGNOSTIC_QUESTIONS } from '../data/nigerian-curriculum';
 import { NEWS } from '../data/news';
@@ -238,7 +238,7 @@ export const useCms = () => useSyncExternalStore(subscribe, () => state);
 /** The questions held in this browser (demo mode's whole bank). */
 export const localQuestions = () => state.questions;
 
-/** False until the live question bank has loaded (always true in demo mode). */
+/** False until the live question bank (admins) or the paper index (students) has loaded; always true in demo mode. */
 export const useQuestionsReady = () => useSyncExternalStore(subscribe, () => questionsReady);
 
 /* ------------------------------------------------------------ Live sync */
@@ -255,10 +255,13 @@ const report = (message: string) => errorListeners.forEach((fn) => fn(message));
 
 let syncScope: 'student' | 'admin' = 'student';
 
-/** Live: load the question bank. Students get published questions; a signed-in admin gets everything. */
+/** Live: load what the pages need. A signed-in admin gets the whole bank;
+    students get the paper index (a few KB) and fetch questions as they open
+    them (fetchQuestions), instead of the whole bank (about 2 MB). */
 export function syncQuestions(scope: 'student' | 'admin' = syncScope): Promise<void> {
   if (!isLive) return Promise.resolve();
   syncScope = scope;
+  if (scope === 'student') return syncIndex();
   // The practice bank isn't loaded whole: students get random sets, and
   // Admin → Practice questions pages through it (services/practice).
   // The whole bank is about 2 MB: on slow mobile data it needs more than the
@@ -276,6 +279,125 @@ export function syncQuestions(scope: 'student' | 'admin' = syncScope): Promise<v
       listeners.forEach((l) => l());
       report(error.message);
     });
+}
+
+/* ------------------------------------------------- Students: index + slices */
+
+/** One paper with published questions: what the pages count and list. */
+export interface PaperInfo {
+  exam: string;
+  subject: string;
+  year: number | null;
+  school: string;
+  count: number;
+}
+
+let paperIndex: PaperInfo[] | null = null;
+/** The bank's version (from the index): it goes in each question address, so
+    a changed bank means new addresses and nobody is shown an old copy. */
+let bankVersion = '';
+
+function syncIndex(): Promise<void> {
+  // A server from before the version sent the list on its own.
+  const get = () => api<{ version: string; papers: PaperInfo[] } | PaperInfo[]>('/api/questions/index', { timeout: 30_000 });
+  return get()
+    .catch(() => new Promise<void>((r) => window.setTimeout(r, 3000)).then(get))
+    .then((index) => {
+      paperIndex = Array.isArray(index) ? index : index.papers;
+      bankVersion = Array.isArray(index) ? '' : index.version;
+    })
+    .catch((error: Error) => report(error.message))
+    .finally(() => {
+      questionsReady = true;
+      listeners.forEach((l) => l());
+    });
+}
+
+/** The same lines worked out from questions held here (demo mode, or an admin's whole bank). */
+let derived: { from: CmsQuestion[]; rows: PaperInfo[] } | null = null;
+const indexFrom = (questions: CmsQuestion[]): PaperInfo[] => {
+  if (derived?.from === questions) return derived.rows;
+  const rows = new Map<string, PaperInfo>();
+  for (const q of questions) {
+    if (q.status !== 'published' || q.examType === PRACTICE) continue;
+    const key = [q.examType, q.subject, q.year ?? 0, q.school ?? ''].join('|');
+    const row = rows.get(key) ?? { exam: q.examType, subject: q.subject, year: q.year, school: q.school ?? '', count: 0 };
+    row.count += 1;
+    rows.set(key, row);
+  }
+  derived = { from: questions, rows: [...rows.values()] };
+  return derived.rows;
+};
+
+const currentIndex = () => paperIndex ?? (state.questions.length || !isLive ? indexFrom(state.questions) : null);
+
+/** Every paper with published questions, or null while it loads. */
+export const usePaperIndex = (): PaperInfo[] | null => useSyncExternalStore(subscribe, currentIndex);
+
+/** Published questions in these papers, from the rows. */
+export const countIn = (rows: PaperInfo[] | null, match: Partial<Pick<PaperInfo, 'exam' | 'subject' | 'school'>> & { year?: number | null }) =>
+  (rows ?? [])
+    .filter((r) => (match.exam === undefined || r.exam === match.exam) && (match.subject === undefined || r.subject === match.subject) && (match.school === undefined || r.school === match.school) && (match.year === undefined || r.year === match.year))
+    .reduce((n, r) => n + r.count, 0);
+
+export interface QuestionFilter {
+  exam: string;
+  subject?: string;
+  year?: number | null;
+  school?: string;
+}
+
+const slices = new Map<string, Promise<CmsQuestion[]>>();
+
+/** Published questions for one exam (and subject, year, school): only what a page needs. */
+export function fetchQuestions(f: QuestionFilter): Promise<CmsQuestion[]> {
+  const match = (q: CmsQuestion) =>
+    q.status === 'published' && q.examType === f.exam && (!f.subject || q.subject === f.subject) && (!f.year || q.year === f.year) && (!f.school || q.school === f.school);
+  // Demo mode, or an admin who has the whole bank already.
+  if (!isLive || state.questions.length) return Promise.resolve(state.questions.filter(match));
+  const params = new URLSearchParams({ exam: f.exam });
+  if (f.subject) params.set('subject', f.subject);
+  if (f.year) params.set('year', String(f.year));
+  if (f.school) params.set('school', f.school);
+  if (bankVersion) params.set('v', bankVersion);
+  const key = params.toString();
+  let slice = slices.get(key);
+  if (!slice) {
+    slice = api<CmsQuestion[]>(`/api/questions?${key}`, { timeout: 60_000 });
+    // A failed download is tried again next time, not remembered.
+    slice.catch(() => slices.delete(key));
+    slices.set(key, slice);
+  }
+  return slice;
+}
+
+/** The questions for a filter, fetched when it changes. null filter: nothing yet. */
+export function useQuestions(f: QuestionFilter | null): { questions: CmsQuestion[]; loading: boolean; error: string; retry: () => void } {
+  const key = f ? JSON.stringify([f.exam, f.subject ?? '', f.year ?? 0, f.school ?? '']) : '';
+  const [result, setResult] = useState<{ key: string; questions: CmsQuestion[]; error: string }>({ key: '', questions: [], error: '' });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!f) return;
+    let on = true;
+    fetchQuestions(f)
+      .then((questions) => on && setResult({ key, questions, error: '' }))
+      .catch((e: Error) => on && setResult({ key, questions: [], error: e.message }));
+    return () => {
+      on = false;
+    };
+    // The key stands for the filter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, attempt]);
+  const current = result.key === key;
+  return {
+    questions: current ? result.questions : [],
+    loading: Boolean(f) && !current,
+    error: current ? result.error : '',
+    retry: () => {
+      setResult((r) => ({ ...r, key: '' }));
+      setAttempt((n) => n + 1);
+    },
+  };
 }
 
 /** The server takes at most 5000 ids per request: big selections (e.g. a whole exam) go in batches of 1000, one after another. */

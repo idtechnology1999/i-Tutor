@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Calculator, ChevronLeft, ChevronRight, MessageSquareText } from 'lucide-react';
 import type { DiagnosticQuestion, UserProfile } from '../../types';
 import { ExamCalculator } from './ExamCalculator';
-import { CMS_SUBJECTS, PRACTICE, toExamQuestion, useCms, useQuestionsReady } from '../../lib/cms';
+import { CMS_SUBJECTS, PRACTICE, fetchQuestions, toExamQuestion, useCms, useQuestionsReady } from '../../lib/cms';
 import type { CmsQuestion } from '../../lib/cms';
 import { recordResult } from '../../lib/progress';
 import type { SolveRequest } from '../../data/tutors';
@@ -282,7 +282,10 @@ export const CBTExamView: React.FC<Props> = ({ profile, onExit, presetSubject, p
 
   const start = async () => {
     setPaper(null);
-    let next = buildPaper(bank, profile, presetSubject, presetCourse);
+    // Students don't hold the whole bank: a school's Post-UTME paper is built from that school's questions.
+    const school = presetCourse?.school;
+    const source = school ? await fetchQuestions({ exam: presetCourse.exam ?? 'Post-UTME', school }).catch(() => bank) : bank;
+    let next = buildPaper(source, profile, presetSubject, presetCourse);
     // Practice sets come fresh from the server; the questions already here stand in if it can't be reached.
     if (presetSubject && presetTopic) next = await buildTopicPaper(profile, presetSubject, presetTopic).catch(() => next);
     else if (presetSubject) next = await buildPracticePaper(profile, presetSubject).catch(() => next);

@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight, BookOpenCheck, CalendarDays, Pencil, Play } from 'lucide-react';
-import { EXAM_LABEL, useCms } from '../../lib/cms';
+import { EXAM_LABEL, countIn, usePaperIndex } from '../../lib/cms';
 import type { ExamType } from '../../lib/cms';
 import type { SchoolCert, StudentExam } from '../../types';
 import { STUDENT_EXAMS } from '../../lib/student-exams';
@@ -27,13 +27,12 @@ interface Props {
 
 /** A WAEC / NECO / GCE / NABTEB "room": this exam's subjects and practice. */
 export const ExamRoom: React.FC<Props> = ({ exam, cert, onStart, onPastQuestions, onEdit }) => {
-  const { questions } = useCms();
+  const papers = usePaperIndex();
   const info = STUDENT_EXAMS.find((e) => e.id === exam);
   const label = EXAM_LABEL[exam as ExamType] ?? exam;
-  const inExam = questions.filter((q) => q.status === 'published' && q.examType === exam);
   // Past questions plus the practice bank, as the server counts them (the past ones here until it answers).
   const server = useExamCounts(exam as RealExam);
-  const countFor = (s: string) => Math.max(server(s), inExam.filter((q) => q.subject === s).length);
+  const countFor = (s: string) => Math.max(server(s), countIn(papers, { exam, subject: s }));
 
   if (!cert) {
     return (

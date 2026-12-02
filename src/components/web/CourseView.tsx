@@ -19,7 +19,7 @@ import {
   Stethoscope,
   Users,
 } from 'lucide-react';
-import { EXAM_FULL_NAME, EXAM_LABEL, useCms } from '../../lib/cms';
+import { EXAM_FULL_NAME, EXAM_LABEL, countIn, useCms, usePaperIndex } from '../../lib/cms';
 import { useExamCounts } from '../../services/practice';
 import { isJambLike } from '../../lib/exams';
 import type { RealExam } from '../../services/practice';
@@ -63,7 +63,8 @@ const facultyOrder = (f: string) => {
 
 /** Student page: faculty → course → a JAMB practice exam from its four subjects. */
 export const CourseView: React.FC<Props> = ({ profile, onStart, onUpdateProfile }) => {
-  const { courses: allCourses, questions, facultySets } = useCms();
+  const { courses: allCourses, facultySets } = useCms();
+  const papers = usePaperIndex();
   // Only the exams the student registered for (Post-UTME-only students practise the JAMB combination).
   const mineExams = examsOf(profile);
   const examTabs = COURSE_EXAMS.filter((e) => mineExams.includes(e));
@@ -83,10 +84,9 @@ export const CourseView: React.FC<Props> = ({ profile, onStart, onUpdateProfile 
   const coursesRef = useRef<HTMLElement>(null);
   const cardRef = useRef<HTMLElement>(null);
 
-  const examQs = questions.filter((q) => q.status === 'published' && q.examType === exam);
   // Past questions plus the practice bank, as the server counts them (the past ones here until it answers).
   const server = useExamCounts(exam as RealExam);
-  const countFor = (subject: string) => Math.max(server(subject), examQs.filter((q) => q.subject === subject).length);
+  const countFor = (subject: string) => Math.max(server(subject), countIn(papers, { exam, subject }));
   const examName = EXAM_LABEL[exam];
   const term = search.trim().toLowerCase();
   const list = term

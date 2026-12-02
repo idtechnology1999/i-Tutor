@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, isLive } from '../services/api';
-import { EXAM_LABEL, PRACTICE, useCms, useQuestionsReady } from './cms';
-import type { CmsQuestion } from './cms';
+import { EXAM_LABEL, usePaperIndex } from './cms';
+import type { PaperInfo } from './cms';
 
 /* Real numbers for the website, counted from the published question bank
    (already loaded for past questions and exams). CMS text can use them:
@@ -20,18 +20,18 @@ export type SiteStats = Record<'questions' | 'jambYears' | 'years' | 'subjects' 
 
 const number = (n: number) => n.toLocaleString('en-NG');
 
-export function siteStats(bank: CmsQuestion[], students: number | null = null): SiteStats {
-  const past = bank.filter((q) => q.status === 'published' && q.examType !== PRACTICE);
-  const jamb = [...new Set(past.filter((q) => q.examType === 'UTME').map((q) => q.year).filter((y): y is number => !!y))].sort((a, b) => a - b);
-  const exams = [...new Set(past.map((q) => q.examType))];
+/** The numbers from the paper index (published past questions, one line per paper). */
+export function siteStats(papers: PaperInfo[], students: number | null = null): SiteStats {
+  const jamb = [...new Set(papers.filter((p) => p.exam === 'UTME').map((p) => p.year).filter((y): y is number => !!y))].sort((a, b) => a - b);
+  const exams = [...new Set(papers.map((p) => p.exam))];
   return {
-    questions: number(past.length),
+    questions: number(papers.reduce((n, p) => n + p.count, 0)),
     jambYears: !jamb.length ? '—' : jamb.length === 1 ? String(jamb[0]) : `${jamb[0]}–${jamb[jamb.length - 1]}`,
-    years: number(new Set(past.map((q) => q.year).filter(Boolean)).size),
-    subjects: number(new Set(past.map((q) => q.subject)).size),
+    years: number(new Set(papers.map((p) => p.year).filter(Boolean)).size),
+    subjects: number(new Set(papers.map((p) => p.subject)).size),
     exams: number(exams.length),
     examNames: exams.map((e) => EXAM_LABEL[e] ?? e).join(', ') || '—',
-    schools: number(new Set(past.filter((q) => q.school).map((q) => q.school)).size),
+    schools: number(new Set(papers.filter((p) => p.school).map((p) => p.school)).size),
     students: students === null ? '—' : number(students),
   };
 }
@@ -40,7 +40,7 @@ export function siteStats(bank: CmsQuestion[], students: number | null = null): 
    instead of waiting for the whole question bank (about 2 MB, which on a slow
    phone could take long enough to fail and show 0). The last numbers are kept
    on this device, so a repeat visit shows them at once. An older server that
-   only counts students: the numbers come from the bank, once it's loaded. */
+   only counts students: the numbers come from the paper index. */
 
 interface ServerNumbers {
   questions?: number;
@@ -86,8 +86,7 @@ const loadNumbers = () =>
 
 /** The live numbers, or null while they're still on their way (shown as "—", never 0). */
 export function useSiteStats(): SiteStats | null {
-  const { questions } = useCms();
-  const ready = useQuestionsReady();
+  const papers = usePaperIndex();
   const [server, setServer] = useState<ServerNumbers | null>(null);
   const [saved] = useState(savedStats);
   useEffect(() => {
@@ -110,9 +109,9 @@ export function useSiteStats(): SiteStats | null {
     }
   }, [counted]);
   if (counted) return counted;
-  // An empty bank means it didn't load (the live site always has questions): not "0".
-  const fromBank = ready && questions.length ? siteStats(questions, server?.students ?? null) : null;
-  return fromBank ?? saved;
+  // An empty index means it didn't load (the live site always has questions): not "0".
+  const fromIndex = papers?.length ? siteStats(papers, server?.students ?? null) : null;
+  return fromIndex ?? saved;
 }
 
 const TOKEN = /\{(questions|jambYears|years|subjects|exams|examNames|schools|students)\}/g;

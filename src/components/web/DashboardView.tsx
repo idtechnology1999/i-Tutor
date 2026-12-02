@@ -15,7 +15,7 @@ import {
   Landmark,
 } from 'lucide-react';
 import type { DiagnosticQuestion, UserProfile } from '../../types';
-import { useCms } from '../../lib/cms';
+import { usePaperIndex } from '../../lib/cms';
 import { JAMB_SUBJECTS, findInstitution } from '../../data/nigerian-curriculum';
 import { refreshProgress, useProgress } from '../../services/progress';
 import type { ExamType } from '../../lib/cms';
@@ -120,7 +120,7 @@ export const DashboardView: React.FC<Props> = ({
   const exams = examsOf(profile);
   const [room, setRoom] = useState<StudentExam>(exams[0] ?? defaultExam());
   const current = exams.includes(room) ? room : (exams[0] ?? defaultExam());
-  const { questions } = useCms();
+  const papers = usePaperIndex();
   // The student's real subjects (English plus the three they chose) and how
   // their practice has gone, from results saved on this device.
   const mySubjects = [
@@ -139,10 +139,9 @@ export const DashboardView: React.FC<Props> = ({
   const subjectLabel = (s: string) => (s === 'English' ? 'Use of English' : (JAMB_SUBJECTS.find((j) => j.name === s)?.label ?? s));
   // The school picked at registration sets the student's Post-UTME.
   const school = findInstitution(profile.targetInstitution);
-  const schoolQs = school
-    ? questions.filter((q) => q.status === 'published' && q.examType === 'Post-UTME' && q.school === school.shortName)
-    : [];
-  const schoolSubjects = [...new Set(schoolQs.map((q) => q.subject))];
+  const schoolPapers = school ? (papers ?? []).filter((p) => p.exam === 'Post-UTME' && p.school === school.shortName) : [];
+  const schoolSubjects = [...new Set(schoolPapers.map((p) => p.subject))];
+  const schoolCount = schoolPapers.reduce((n, p) => n + p.count, 0);
   const firstName = profile.fullName.split(' ')[0] || 'there';
   const [showSetupModal, setShowSetupModal] = useState(true);
   const closeSetupModal = React.useCallback(() => setShowSetupModal(false), []);
@@ -389,13 +388,13 @@ export const DashboardView: React.FC<Props> = ({
           <p>
             {!school
               ? 'Each school sets its own Post-UTME. Pick yours to practise its past questions.'
-              : schoolQs.length
-                ? `${schoolQs.length} past question${schoolQs.length === 1 ? '' : 's'} ready · ${schoolSubjects.join(', ')}`
+              : schoolCount
+                ? `${schoolCount} past question${schoolCount === 1 ? '' : 's'} ready · ${schoolSubjects.join(', ')}`
                 : `${school.shortName} past questions are coming soon. Meanwhile, keep practising for JAMB.`}
           </p>
         </div>
         <button type="button" className="ui-btn ui-btn--primary dash__pu-btn" onClick={onOpenPostUtme}>
-          {school && schoolQs.length ? `Practise ${school.shortName} Post-UTME` : school ? 'See Post-UTME' : 'Choose school'}
+          {school && schoolCount ? `Practise ${school.shortName} Post-UTME` : school ? 'See Post-UTME' : 'Choose school'}
           <ArrowRight size={18} aria-hidden />
         </button>
       </section>

@@ -3,7 +3,7 @@ import { Flag } from 'lucide-react';
 import { BrandMark } from './BrandMark';
 import { CmsAnchor } from '../../cms/text';
 import { liveExams, liveExamNames, useExams } from '../../lib/exams';
-import { CMS_SUBJECTS, useCms } from '../../lib/cms';
+import { CMS_SUBJECTS, usePaperIndex } from '../../lib/cms';
 import { slugify } from '../../lib/router';
 
 /* The full website footer, under the homepage and every CMS page. */
@@ -36,9 +36,9 @@ export const SiteFooter: React.FC = () => {
   useExams();
   const exams = liveExamNames() || 'JAMB';
   // Every JAMB subject that has published questions, in the usual order.
-  const { questions } = useCms();
+  const papers = usePaperIndex();
   const jamb = liveExams().find((e) => e.kind === 'jamb');
-  const withQuestions = new Set(questions.filter((q) => q.examType === (jamb?.id ?? 'UTME')).map((q) => q.subject as string));
+  const withQuestions = new Set((papers ?? []).filter((p) => p.exam === (jamb?.id ?? 'UTME')).map((p) => p.subject));
   const subjects = withQuestions.size ? CMS_SUBJECTS.filter((x) => withQuestions.has(x)) : FALLBACK_SUBJECTS;
   const subjectHref = (x: string) => `/past-questions/${slugify(jamb?.label ?? 'JAMB')}/${slugify(x)}`;
   return (

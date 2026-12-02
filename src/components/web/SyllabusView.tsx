@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { QuestionFigure } from './QuestionFigure';
 import { BadgeCheck, Check, ChevronLeft, ChevronRight, ClipboardCheck, MessageSquareText, RotateCcw, Search, Sparkles, X } from 'lucide-react';
-import { EXAM_FULL_NAME, EXAM_LABEL, EXAM_TYPES, needsSchool, useCms } from '../../lib/cms';
+import { EXAM_FULL_NAME, EXAM_LABEL, EXAM_TYPES, countIn, needsSchool, usePaperIndex, useQuestions } from '../../lib/cms';
 import { isLiveExam } from '../../lib/exams';
 import { defaultExam } from '../../lib/student-exams';
 import { SCHOOLS } from '../../lib/schools';
@@ -101,12 +101,12 @@ export const SyllabusView: React.FC<Props> = ({
     initialExam && (examTabs as readonly string[]).includes(initialExam) ? initialExam : (examTabs[0] ?? defaultExam()),
   );
   const [school, setSchool] = useState(initialSchool ?? '');
-  const { questions } = useCms();
+  // Which papers exist (a few KB); the questions themselves load per subject and year.
+  const papers = usePaperIndex();
   const [selectedSubject, setSelectedSubject] = useState<string>(() => {
     if (initialSubject) return initialSubject;
     if (!initialSchool) return 'English';
-    const first = questions.find((q) => q.status === 'published' && q.examType === initialExam && q.school === initialSchool);
-    return first?.subject ?? 'English';
+    return papers?.find((p) => p.exam === initialExam && p.school === initialSchool)?.subject ?? 'English';
   });
   const [year, setYear] = useState<number | null>(initialYear ?? null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -124,34 +124,49 @@ export const SyllabusView: React.FC<Props> = ({
   const threads = useTutorThreads({ tutor, firstName });
   const after = mode === 'after';
 
-  const published = questions.filter((q) => q.status === 'published');
+  const paperRows = papers ?? [];
   const bySchool = needsSchool(exam);
   // A school from an address is a slug ("unilag"): match it to the school's real name.
   const realSchool =
-    published.find((q) => q.examType === exam && q.school === school)?.school ??
-    published.find((q) => q.examType === exam && q.school && slugify(q.school) === slugify(school))?.school ??
+    paperRows.find((p) => p.exam === exam && p.school === school)?.school ??
+    paperRows.find((p) => p.exam === exam && p.school && slugify(p.school) === slugify(school))?.school ??
     school;
   // Once matched, the real name is what the school picker shows.
   useEffect(() => {
     if (realSchool !== school) setSchool(realSchool);
   }, [realSchool, school]);
-  const inExam = published.filter((q) => q.examType === exam && (!bySchool || !school || q.school === realSchool));
+  const inExam = paperRows.filter((p) => p.exam === exam && (!bySchool || !school || p.school === realSchool));
   // Exam, then (Post-UTME) school, then year: the year applies to every subject.
-  const years = [...new Set(inExam.map((q) => q.year).filter((y): y is number => y !== null))].sort((a, b) => b - a);
+  const years = [...new Set(inExam.map((p) => p.year).filter((y): y is number => y !== null))].sort((a, b) => b - a);
   // Always one year at a time (the latest unless one is picked), so one paper
   // is never mixed with another. Exams with no years yet show what there is.
   const shownYear = year !== null && years.includes(year) ? year : (years[0] ?? null);
-  // Long papers (some years have 240 questions) are cut to the real exam's
-  // length: English 60, others 40. A fresh random set each visit, kept in paper
-  // order so a passage stays with its questions.
-  const inYear = paperSample(shownYear === null ? inExam : inExam.filter((q) => q.year === shownYear), drawSeed);
+  const inShownYear = shownYear === null ? inExam : inExam.filter((p) => p.year === shownYear);
   // Only what the student registered for; exams without their own list show everything.
-  const subjects = subjectsFor?.(exam) ?? [...new Set([...CORE_SUBJECTS, ...inExam.map((q) => q.subject)])];
+  const subjects = subjectsFor?.(exam) ?? [...new Set([...CORE_SUBJECTS, ...inExam.map((p) => p.subject)])];
   // A subject from an address is a slug ("english"): match it by slug too.
   const subject = subjects.includes(selectedSubject)
     ? selectedSubject
     : (subjects.find((s) => slugify(s) === slugify(selectedSubject)) ?? subjects[0] ?? '');
-  const inSubject = inYear.filter((q) => q.subject === subject);
+  // Only this subject's paper is downloaded, once the index says which papers exist.
+  const hasPaper = inShownYear.some((p) => p.subject === subject);
+  const slice = useQuestions(
+    papers && hasPaper ? { exam, subject, year: shownYear, school: bySchool && school ? realSchool : undefined } : null,
+  );
+  // Long papers (some years have 240 questions) are cut to the real exam's
+  // length: English 60, others 40. A fresh random set each visit, kept in paper
+  // order so a passage stays with its questions.
+  const inSubject = paperSample(slice.questions, drawSeed);
+  // Every question opened on this visit, so answers in other subjects still count.
+  const [opened, setOpened] = useState<Record<number, { subject: string; correctAnswer: string }>>({});
+  const newlyOpened = inSubject.filter((x) => !opened[x.id]);
+  useEffect(() => {
+    if (!newlyOpened.length) return;
+    setOpened((o) => ({ ...o, ...Object.fromEntries(newlyOpened.map((x) => [x.id, { subject: x.subject, correctAnswer: x.correctAnswer }])) }));
+    // Only when new questions arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newlyOpened.length, subject, shownYear]);
+  const loading = !papers || slice.loading;
   const query = searchQuery.trim().toLowerCase();
   const list = inSubject.filter((q) => !query || q.question.toLowerCase().includes(query) || q.topic.toLowerCase().includes(query));
   const at = Math.min(index, Math.max(list.length - 1, 0));
@@ -160,7 +175,7 @@ export const SyllabusView: React.FC<Props> = ({
   const paperName = `${examName}${shownYear ? ` ${shownYear}` : ''}`;
 
   const triedIds = Object.keys(tried).map(Number);
-  const rightCount = triedIds.filter((id) => published.find((x) => x.id === id)?.correctAnswer === tried[id]).length;
+  const rightCount = triedIds.filter((id) => opened[id]?.correctAnswer === tried[id]).length;
 
   // Any change of what's listed starts again at question 1.
   const restart = () => setIndex(0);
@@ -327,12 +342,14 @@ export const SyllabusView: React.FC<Props> = ({
         <nav className="jamb__subjects pq-cbt__bar" aria-label="Subjects">
           <span className="jamb__subjrow">
           {subjects.map((s) => {
-            const qs = inYear.filter((x) => x.subject === s);
+            // How many this paper shows (cut to the real exam's length), and how many of them are answered.
+            const size = Math.min(countIn(inShownYear, { subject: s }), PAPER_SIZE(s));
+            const done = Object.keys(after ? picks : tried).filter((id) => opened[Number(id)]?.subject === s).length;
             return (
               <button key={s} type="button" className={s === subject ? 'is-on' : ''} onClick={() => pickSubject(s)} aria-current={s === subject ? 'true' : undefined}>
                 {s}
                 <small>
-                  {qs.filter((x) => (after ? picks[x.id] : tried[x.id]) !== undefined).length}/{qs.length}
+                  {Math.min(done, size)}/{size}
                 </small>
               </button>
             );
@@ -366,7 +383,19 @@ export const SyllabusView: React.FC<Props> = ({
       </div>
 
       <main className="jamb__body">
-        {!q ? (
+        {!q && loading ? (
+          <section className="jamb__question pq-cbt__empty" aria-busy="true">
+            <strong>Loading questions…</strong>
+          </section>
+        ) : !q && slice.error ? (
+          <section className="jamb__question pq-cbt__empty" role="alert">
+            <strong>We couldn’t load these questions</strong>
+            <p>Check your internet connection and try again.</p>
+            <button type="button" className="ui-btn ui-btn--primary" onClick={slice.retry}>
+              Try again
+            </button>
+          </section>
+        ) : !q ? (
           <section className="jamb__question pq-cbt__empty">
             <strong>No questions here yet</strong>
             <p>
