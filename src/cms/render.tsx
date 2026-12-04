@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpenCheck,
@@ -20,6 +20,7 @@ import { ReviewsCarousel } from '../components/web/ReviewsCarousel';
 import { PageBanner } from '../components/web/PageBanner';
 import { SampleQuestion, ServiceVisual, TeamSection } from '../components/web/HomeWidgets';
 import { BLOCK_DEFS } from './registry';
+import { HOME_RENDERERS, NEW_ONLY, RdHomeContext } from '../components/rd/RdHomeBlocks';
 import { bool, image, imageStyle, items, lines, link, mediaSrc, photoCredit, str, useCmsEnv } from './read';
 import { nairaText, usePlanPrices } from '../services/plans';
 import type { PlanPrices } from '../services/plans';
@@ -905,10 +906,21 @@ class BlockBoundary extends React.Component<{ editing: boolean; children: React.
 /** One block, hidden or not (the editor shows switched-off blocks dimmed). */
 export const BlockView: React.FC<{ block: CmsBlock }> = ({ block }) => {
   const { editing } = useCmsEnv();
-  const Render = RENDERERS[block.type];
-  if (!Render) return editing ? <p className="cms-missing">Unknown block “{block.type}”.</p> : null;
+  const onHome = useContext(RdHomeContext) !== null;
   // New fields added to a block type later fall back to its defaults.
   const data = { ...BLOCK_DEFS[block.type]?.defaults, ...block.data };
+  const New = isNewDesign(block.type, onHome) ? HOME_RENDERERS[block.type] : undefined;
+  if (New) {
+    const view = (
+      <BlockBoundary editing={editing}>
+        <New d={data} />
+      </BlockBoundary>
+    );
+    // Off the homepage nothing around it carries the new design's styles.
+    return onHome ? view : <div className="rd rd-home rd-home--block">{view}</div>;
+  }
+  const Render = RENDERERS[block.type];
+  if (!Render) return editing ? <p className="cms-missing">Unknown block “{block.type}”.</p> : null;
   const anchor = str(data.anchor).trim() || undefined;
   return (
     <BlockBoundary editing={editing}>
@@ -917,12 +929,25 @@ export const BlockView: React.FC<{ block: CmsBlock }> = ({ block }) => {
   );
 };
 
+/** Drawn by the new design (and so wrapped in .rd, not .lp). */
+export const isNewDesign = (type: string, onHome: boolean) => NEW_ONLY.has(type) || (onHome && type in HOME_RENDERERS);
+
 /** The exam an exam panel ('service' block) is about, from its anchor: 'waec' → WAEC, 'post-utme' → Post-UTME. */
 const examOfBlock = (b: CmsBlock): string | undefined => {
   if (b.type !== 'service') return undefined;
   const anchor = String((b.data as { anchor?: unknown }).anchor ?? '').toLowerCase();
   return allExams().find((e) => e.id.toLowerCase() === anchor || e.label.toLowerCase() === anchor)?.id;
 };
+
+/** The blocks visitors see: switched-on ones, minus panels for switched-off exams. */
+export const shownBlocks = (blocks: CmsBlock[]) =>
+  blocks
+    .filter((b) => !b.hidden)
+    .filter((b) => {
+      const exam = examOfBlock(b);
+      // An exam's section waits for the real list, so switched-off exams never flash up.
+      return !exam || (examsKnown() && isLiveExam(exam));
+    });
 
 /** A page's visible blocks, with the site's scroll reveals. An exam's panel
     hides while that exam is switched off in Admin → Settings → Exams. */
@@ -934,16 +959,9 @@ export const BlockList: React.FC<{ blocks: CmsBlock[] }> = ({ blocks }) => {
   }, [blocks]);
   return (
     <>
-      {blocks
-        .filter((b) => !b.hidden)
-        .filter((b) => {
-          const exam = examOfBlock(b);
-          // An exam's section waits for the real list, so switched-off exams never flash up.
-          return !exam || (examsKnown() && isLiveExam(exam));
-        })
-        .map((b) => (
-          <BlockView key={b.id} block={b} />
-        ))}
+      {shownBlocks(blocks).map((b) => (
+        <BlockView key={b.id} block={b} />
+      ))}
     </>
   );
 };

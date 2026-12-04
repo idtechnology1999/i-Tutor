@@ -829,3 +829,233 @@ html:has(.rd-shell) .site-nav {
     padding-inline: 16px;
   }
 }
+
+/* The homepage is a run of /cms blocks: the new design's sections share one
+   .rd wrapper per run, the older ones one .lp wrapper. */
+.rd.rd-home--top {
+  padding-bottom: 0;
+}
+
+.rd.rd-home--run {
+  padding-top: 32px;
+  padding-bottom: 0;
+}
+
+.rd.rd-home--run > :first-child {
+  margin-top: 0;
+}
+
+@media (max-width: 820px) {
+  .rd.rd-home--run {
+    padding-top: 20px;
+    padding-bottom: 0;
+  }
+}
+
+/* ---------------------------------------- Older homepage sections, restyled
+   The homepage sections that came before the redesign (pricing, FAQ, team,
+   exam panels, how it works…) keep their content and markup from /cms, but
+   take the new design: the same width and page colour as the sections above,
+   white cards with a thin border, left-aligned headings at the new sizes,
+   plain labels instead of pills, no decorative shapes. Homepage only. */
+
+.rd-main > .rd-lp.rd-lp--blocks,
+.rd-lp.rd-lp--blocks {
+  --line: #dfe8e5;
+  --lp-gutter: 0px;
+  max-width: 1400px;
+  padding: 32px 40px 0;
+  background: transparent;
+}
+
+/* The footer, after the last section. */
+.rd-main > .rd-lp:not(.rd-lp--blocks) {
+  margin-top: 48px;
+}
+
+.rd-lp--blocks .lp-section,
+.rd-lp--blocks .lp-section:has(> .lp-panel),
+.rd-lp--blocks .lp-section--tint,
+.rd-lp--blocks .lp-section--ink {
+  margin-top: 32px;
+  padding-block: 0;
+  background: none;
+  color: inherit;
+}
+
+.rd-lp--blocks .lp-wrap {
+  width: 100%;
+  max-width: none;
+  padding-inline: 0;
+  padding-block: 0;
+}
+
+/* Unpanelled sections (features, pricing) become a card too. */
+.rd-lp--blocks .lp-section > .lp-wrap:not(.lp-panel) {
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.rd-lp--blocks .lp-panel {
+  --pad: 28px;
+  width: 100%;
+  padding: var(--pad);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.rd-lp--blocks .lp-panel--orange,
+.rd-lp--blocks .lp-panel--mist {
+  --panel-color: #fff;
+}
+
+/* The bright orange panel becomes the dark teal one (its text is already white). */
+.rd-lp--blocks .lp-panel--orange-solid,
+.rd-lp--blocks .lp-panel--ink {
+  --panel-color: #17473f;
+  border-color: #17473f;
+}
+
+.rd-lp--blocks .lp-deco,
+.rd-lp--blocks .lp-carve-head::before,
+.rd-lp--blocks .lp-carve-head::after {
+  display: none;
+}
+
+.rd-lp--blocks .lp-carve-head {
+  width: auto;
+  max-width: 760px;
+  margin: 0 0 20px;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+
+.rd-lp--blocks .lp-head,
+.rd-lp--blocks .lp-head--center {
+  max-width: 760px;
+  margin: 0 0 24px;
+  text-align: left;
+}
+
+.rd-lp--blocks .lp-head--split {
+  max-width: none;
+}
+
+.rd-lp--blocks .lp-h2 {
+  font-size: clamp(24px, 1.2rem + 0.9vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.rd-lp--blocks .lp-h2 br {
+  display: none;
+}
+
+/* Labels: small capitals, like "Exam preparation hub", not coloured pills. */
+.rd-lp--blocks .lp-kicker {
+  display: block;
+  margin: 0 0 8px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: #1f6f5c;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rd-lp--blocks :is(.lp-panel--ink, .lp-panel--orange-solid, .lp-section--ink) .lp-kicker {
+  background: none;
+  color: #9fd8c8;
+}
+
+.rd-lp--blocks .lp-kicker::before {
+  display: none;
+}
+
+.rd-lp--blocks .lp-btn {
+  border-radius: 10px;
+}
+
+/* Cards inside sections: the same corners and border as the new design. */
+.rd-lp--blocks :is(.lp-plan, .lp-faq__list, .lp-trust__card, .lp-svc-card, .lp-table, .lp-sample, .lp-mini, .lp-showcase, .lp-feature) {
+  border-radius: 14px;
+}
+
+.rd-lp--blocks .lp-plan:not(.lp-plan--featured) {
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.rd-lp--blocks .lp-plans {
+  justify-content: start;
+  margin-inline: 0;
+}
+
+.rd-lp--blocks .lp-cta__card {
+  border-radius: 16px;
+  background: #17473f;
+}
+
+.rd-lp--blocks .lp-showcase-carve,
+.rd-lp--blocks .lp-carve-photo {
+  border-radius: 16px;
+}
+
+/* Headings on the dark panels. */
+.rd-lp--blocks :is(.lp-panel--ink, .lp-panel--orange-solid, .lp-section--ink) :is(.lp-h2, h2, h3) {
+  color: #fff;
+}
+
+/* Sections without the usual wrapper: the closing call to action and the photo showcase. */
+.rd-lp--blocks .lp-cta,
+.rd-lp--blocks .lp-showcase-carve {
+  margin-top: 32px;
+  padding-bottom: 0;
+}
+
+.rd-lp--blocks .lp-showcase-carve {
+  max-width: none;
+  padding-inline: 0;
+}
+
+.rd-lp--blocks .lp-cta__copy h2 {
+  font-size: clamp(26px, 1.3rem + 1.2vw, 36px);
+  line-height: 1.15;
+}
+
+/* The section after the last new-design one already has its gap. */
+.rd-lp--blocks > :first-child {
+  margin-top: 0;
+}
+
+@media (max-width: 820px) {
+  .rd-main > .rd-lp.rd-lp--blocks,
+  .rd-lp.rd-lp--blocks {
+    padding: 20px 16px 0;
+  }
+
+  .rd-lp--blocks .lp-panel,
+  .rd-lp--blocks .lp-section > .lp-wrap:not(.lp-panel) {
+    --pad: 20px;
+    padding: 20px;
+  }
+
+  .rd-lp--blocks :is(.lp-section, .lp-cta, .lp-showcase-carve) {
+    margin-top: 20px;
+  }
+}
+
+/* Inside the /cms editor: the editor's own heading style mustn't reach the
+   new design's sections (kept weak so the sections' own rules still win). */
+.cms :where(.cms-canvas .rd) :is(h1, h2, h3, h4) {
+  color: inherit;
+  font-family: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}

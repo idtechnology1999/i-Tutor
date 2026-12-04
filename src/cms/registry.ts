@@ -62,6 +62,10 @@ export interface BlockDef {
   icon: LucideIcon;
   fields: FieldSpec[];
   defaults: BlockData;
+  /** On the homepage this block is drawn by the new design: only `keep` fields
+      apply there, and `note` says where its content comes from. `only` fields
+      apply on the homepage alone. */
+  home?: { note: string; keep: string[]; only?: string[] };
 }
 
 /* ---------------------------------------------------------- Shared fields */
@@ -264,7 +268,7 @@ export const BLOCKS: BlockDef[] = [
   {
     type: 'hero',
     label: 'Hero',
-    description: 'The big homepage opener: photo, headline and buttons. On the new homepage it is a slider: add your own slides below.',
+    description: 'The big opener: photo, headline and buttons. On the homepage it is the slider.',
     category: 'Site sections',
     icon: LayoutTemplate,
     fields: [
@@ -283,10 +287,10 @@ export const BLOCKS: BlockDef[] = [
       {
         kind: 'list',
         key: 'slides',
-        label: 'Homepage slider: your slides',
+        label: 'Slides',
         item: 'slide',
-        titleKey: 'title',
-        max: 8,
+        titleKey: 'tab',
+        max: 10,
         blank: {
           tab: 'New slide',
           title: 'One clear sentence about this.',
@@ -294,19 +298,44 @@ export const BLOCKS: BlockDef[] = [
           image: { src: '/images/cbt-lab-rows.jpg', alt: 'Rows of students sitting at desktop computers' },
           primary: { label: 'Start practising', href: 'action:cbt' },
           secondary: { label: '', href: '' },
-          first: false,
+          when: 'always',
+          off: false,
         },
         fields: [
           { kind: 'text', key: 'tab', label: 'Short name (shown under the slider)', help: 'One or two words, e.g. “Scholarships”.' },
           { kind: 'text', key: 'title', label: 'Headline' },
-          { kind: 'textarea', key: 'lead', label: 'Text', rows: 2 },
+          {
+            kind: 'textarea',
+            key: 'lead',
+            label: 'Text',
+            rows: 3,
+            help: 'Live numbers: {questions} questions, {jambYears} JAMB years, {schools} universities, {subjects} subjects.',
+          },
           img('image', 'Photo'),
           btn('primary', 'Main button'),
           btn('secondary', 'Second link (optional)'),
-          { kind: 'toggle', key: 'first', label: 'Show before the built-in slides' },
+          {
+            kind: 'select',
+            key: 'when',
+            label: 'Show this slide',
+            options: [
+              ['always', 'Always'],
+              ['UTME', 'Only while JAMB is switched on'],
+              ['Post-UTME', 'Only while Post-UTME is switched on'],
+              ['school', 'Only while WAEC or NECO is switched on'],
+              ['WAEC', 'Only while WAEC is switched on'],
+              ['NECO', 'Only while NECO is switched on'],
+            ],
+          },
+          { kind: 'toggle', key: 'off', label: 'Hide this slide for now' },
         ],
       },
     ],
+    home: {
+      note: 'On the homepage this is the slider. Edit, add, reorder or hide slides below; the first slide shows first.',
+      keep: ['slides'],
+      only: ['slides'],
+    },
     defaults: {
       slides: [],
       eyebrow: 'JAMB UTME · 2026/27 cycle',
@@ -356,6 +385,7 @@ export const BLOCKS: BlockDef[] = [
         { value: '{subjects}', label: 'subjects to practise' },
       ],
     },
+    home: { note: 'Not shown on the new homepage: the slider and the exam cards show the real numbers. You can delete this block.', keep: [] },
   },
   {
     type: 'showcase',
@@ -717,6 +747,27 @@ export const BLOCKS: BlockDef[] = [
     icon: Newspaper,
     fields: [],
     defaults: {},
+    home: { note: 'On the homepage this is “Exam news”: the three latest published stories from Admin → News. Switch the block off to hide it.', keep: [] },
+  },
+  {
+    type: 'exams',
+    label: 'Pick your exam',
+    description: 'A card for each exam (JAMB, WAEC, NECO, Post-UTME) that starts practice.',
+    category: 'Site sections',
+    icon: LayoutGrid,
+    fields: [],
+    defaults: {},
+    home: { note: 'Built automatically: a card for each exam. Switch exams on or off in Admin → Settings → Exams.', keep: [] },
+  },
+  {
+    type: 'subjects',
+    label: 'Past questions by subject',
+    description: 'The JAMB subjects with the most questions, and a quick-test card.',
+    category: 'Site sections',
+    icon: LayoutGrid,
+    fields: [],
+    defaults: {},
+    home: { note: 'Built automatically from the published past questions (the subjects with the most questions first).', keep: [] },
   },
 ];
 
@@ -731,6 +782,11 @@ export const blankData = (type: string): BlockData => structuredClone(BLOCK_DEFS
 
 /** A short line describing a block in lists: its heading, or its type. */
 export const blockSummary = (type: string, data: BlockData) => {
+  // The homepage slider: its slides, not the old headline it no longer shows.
+  if (type === 'hero' && data.slidesV2 === true && Array.isArray(data.slides)) {
+    const n = data.slides.filter((s) => s && typeof s === 'object' && (s as BlockData).off !== true).length;
+    return `Slider · ${n === 1 ? '1 slide' : `${n} slides`}`;
+  }
   const pick = ['title', 'kicker', 'caption', 'url'].map((k) => data[k]).find((v) => typeof v === 'string' && v.trim());
   return typeof pick === 'string' ? pick.replace(/\*/g, '').replace(/\n/g, ' ') : (BLOCK_DEFS[type]?.label ?? type);
 };

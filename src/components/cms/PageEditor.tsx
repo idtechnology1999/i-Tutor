@@ -19,8 +19,10 @@ import {
   X,
 } from 'lucide-react';
 import { BLOCKS, BLOCK_DEFS, CATEGORIES, blankData, blockSummary, newBlockId } from '../../cms/registry';
-import { BlockView } from '../../cms/render';
+import { BlockView, isNewDesign } from '../../cms/render';
 import { CmsContext, mediaSrc } from '../../cms/read';
+import { RdHomeContext, homeBlocks } from '../rd/RdHomeBlocks';
+import type { RdHomeEnv } from '../rd/RdHomeBlocks';
 import type { CmsEnv } from '../../cms/read';
 import type { CmsBlock } from '../../cms/types';
 import { HOME_SLUG, deletePage, discardDraft, getPage, listPages, pagePath, publishPage, savePage, slugify, unpublishPage } from '../../services/pages';
@@ -36,6 +38,8 @@ import { MediaPicker } from './MediaLibrary';
    Save keeps a draft; Publish puts it on the website. */
 
 const EDITING: CmsEnv = { run: () => undefined, editing: true };
+/** The homepage's new-design sections, drawn as a visitor sees them; buttons do nothing. */
+const HOME_PREVIEW: RdHomeEnv = { signedIn: false, practise: () => undefined, openNews: () => undefined };
 const HISTORY = 60;
 
 type Tab = 'block' | 'layers' | 'page';
@@ -161,7 +165,8 @@ export const PageEditor: React.FC<{
       .then((p) => {
         setPage(p);
         setMeta({ title: p.title, slug: p.slug, description: p.description, image: p.image });
-        dispatch({ type: 'reset', blocks: p.draft });
+        // The homepage as the new design reads it (slides filled in, new section blocks added).
+        dispatch({ type: 'reset', blocks: p.slug === HOME_SLUG ? homeBlocks(p.draft) : p.draft });
       })
       .catch((err: Error) => setLoadError(err.message));
     listPages()
@@ -406,6 +411,12 @@ export const PageEditor: React.FC<{
 
   const current = blocks.find((b) => b.id === selected) ?? null;
   const currentDef = current ? BLOCK_DEFS[current.type] : undefined;
+  // On the homepage some blocks only use a few of their fields (the rest is built automatically).
+  const currentFields = !currentDef
+    ? []
+    : isHome && currentDef.home
+      ? currentDef.fields.filter((f) => currentDef.home!.keep.includes(f.key))
+      : currentDef.fields.filter((f) => !currentDef.home?.only?.includes(f.key));
   const live = page.status === 'published';
   const unpublished = dirty || page.hasDraft;
 
@@ -468,7 +479,8 @@ export const PageEditor: React.FC<{
             }}
           >
             <CmsContext.Provider value={EDITING}>
-              <div className="lp cms-canvas__page">
+              <RdHomeContext.Provider value={isHome ? HOME_PREVIEW : null}>
+              <div className={`${isHome ? 'cms-canvas__page--home' : 'lp'} cms-canvas__page`}>
                 {blocks.length === 0 && (
                   <div className="cms-canvas__empty">
                     <h2>This page is empty</h2>
@@ -520,7 +532,18 @@ export const PageEditor: React.FC<{
                           </div>
                         )}
                         <div className="cms-blk__view">
-                          <BlockView block={b} />
+                          {/* The homepage shows each block in its own design, as on the live page. */}
+                          {!isHome ? (
+                            <BlockView block={b} />
+                          ) : isNewDesign(b.type, true) ? (
+                            <div className="rd rd-home rd-home--run">
+                              <BlockView block={b} />
+                            </div>
+                          ) : (
+                            <div className="lp rd-lp rd-lp--blocks">
+                              <BlockView block={b} />
+                            </div>
+                          )}
                         </div>
                       </div>
                     </React.Fragment>
@@ -533,6 +556,7 @@ export const PageEditor: React.FC<{
                 )}
                 <p className="cms-canvas__foot">The site header and footer appear here on the live page.</p>
               </div>
+              </RdHomeContext.Provider>
             </CmsContext.Provider>
             {canvasDnd.ghostEl}
           </div>
@@ -568,9 +592,12 @@ export const PageEditor: React.FC<{
                       <Switch on={!current.hidden} onChange={() => toggle(current.id)} label="Show this block" />
                       <span>{current.hidden ? 'Off: hidden from visitors' : 'On: visible on the page'}</span>
                     </label>
-                    {currentDef.fields.length === 0 && <p className="adm-muted">This block has nothing to edit: it shows content managed elsewhere in the admin.</p>}
+                    {isHome && currentDef.home && <p className="cms-home-note">{currentDef.home.note}</p>}
+                    {currentFields.length === 0 && !(isHome && currentDef.home) && (
+                      <p className="adm-muted">This block has nothing to edit: it shows content managed elsewhere in the admin.</p>
+                    )}
                     <FieldList
-                      fields={currentDef.fields}
+                      fields={currentFields}
                       data={{ ...currentDef.defaults, ...current.data }}
                       onChange={(key, value) => setField(current.id, key, value)}
                     />

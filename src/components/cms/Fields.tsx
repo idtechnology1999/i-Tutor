@@ -26,7 +26,12 @@ import { FieldContext } from './field-context';
 /** Where a button can go, besides any address typed in. */
 const DESTINATIONS: Array<[string, string]> = [
   ['action:cbt', 'Start a mock exam'],
+  ['action:practise:Post-UTME', 'Practise Post-UTME'],
+  ['action:practise:WAEC', 'Practise WAEC'],
+  ['action:practise:NECO', 'Practise NECO'],
   ['action:tutor', 'Open the AI tutor'],
+  ['#sample', 'Homepage: try a question'],
+  ['#news', 'Homepage: exam news'],
   ['/register', 'Sign up'],
   ['/login', 'Log in'],
   ['/dashboard', 'Student dashboard'],

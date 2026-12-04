@@ -395,7 +395,7 @@ export function App() {
     run: (href) => {
       // "Start a free mock" on the public pages opens the dashboard, like Log in
       // (visitors sign up first); the exam is started from there.
-      if (href === 'action:cbt') return goTo('dashboard');
+      if (href === 'action:cbt' || href.startsWith('action:practise:')) return goTo('dashboard');
       if (href === 'action:tutor') return openTutor();
       if (href.startsWith('action:')) return;
       if (/^(https?:|mailto:|tel:)/i.test(href)) {

@@ -1763,3 +1763,24 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Homepage: blocks drawn by the new design say where their content comes from. */
+.cms-home-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #eef6f4;
+  color: #1d3b36;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Homepage canvas: each block carries its own design wrapper (.rd or .lp). */
+.cms-canvas__page--home {
+  background: #f7f9f8;
+}
+
+.cms-canvas__page--home .rd.rd-home--run {
+  max-width: none;
+  padding: 20px 28px;
+}

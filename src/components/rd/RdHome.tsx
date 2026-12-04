@@ -1,27 +1,25 @@
-import React, { useEffect, useState } from 'react';
-import { BlockList } from '../../cms/render';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BlockList, BlockView, isNewDesign, shownBlocks } from '../../cms/render';
 import type { CmsBlock } from '../../cms/types';
 import { HOME_BLOCKS } from '../../cms/home';
 import { usePublicPage } from '../../cms/usePage';
 import { HOME_SLUG } from '../../services/pages';
-import { CMS_SUBJECTS, useCms, usePaperIndex } from '../../lib/cms';
 import { useExams } from '../../lib/exams';
-import type { ExamInfo } from '../../lib/exams';
-import { useSiteStats } from '../../lib/site-stats';
-import { pathForView, slugify } from '../../lib/router';
-import { image as readImage, imageStyle, mediaSrc } from '../../cms/read';
+import { pathForView } from '../../lib/router';
 import type { NewsItem } from '../../data/news';
 import { NewsReader } from '../web/NewsSection';
 import { SiteFooter } from '../web/SiteFooter';
 import { CourseFinder } from '../web/CourseFinder';
 import { FINDER_NEVER } from '../web/HomePageView';
-import { RdHeroSlider } from './RdHeroSlider';
+import { RdHomeContext, homeBlocks } from './RdHomeBlocks';
+import type { RdHomeEnv } from './RdHomeBlocks';
 import { RdIcon, RdLink, goToPath } from './RdIcon';
 
-/* The redesigned homepage (prototype: the guest dashboard). Every number,
-   exam, subject and news item on it is real. Below it, the homepage sections
-   the redesign doesn't cover (features, pricing, team, FAQ, reviews…) keep
-   their existing design and stay editable in /cms → Homepage. */
+/* The redesigned homepage (prototype: the guest dashboard). Every section is
+   a block in /cms → Homepage, shown in that order with its on/off switch.
+   The slider, exam cards, subjects and news are drawn by the new design
+   (RdHomeBlocks); the other sections keep their content, restyled to match.
+   Every number, exam, subject and news item on it is real. */
 
 interface Props {
   signedIn: boolean;
@@ -29,30 +27,16 @@ interface Props {
   onPractise: (exam?: string) => void;
 }
 
-/** Covered by the new design above, so left out of the CMS sections below. */
-const REPLACED: ReadonlySet<CmsBlock['type']> = new Set(['hero', 'showcase', 'stats', 'news']);
-const REVIEWS_BLOCK: CmsBlock = { id: 'home-reviews', type: 'reviews', data: { kicker: 'Student reviews', title: 'What students say about *i-Tutor.*', body: '' } };
-const withReviews = (blocks: CmsBlock[]): CmsBlock[] => {
-  if (blocks.some((b) => b.type === 'reviews')) return blocks;
-  const at = blocks.findIndex((b) => b.type === 'pricing' || b.type === 'faq');
-  return at < 0 ? [...blocks, REVIEWS_BLOCK] : [...blocks.slice(0, at), REVIEWS_BLOCK, ...blocks.slice(at)];
-};
-
-const EXAM_ORDER = ['UTME', 'WAEC', 'NECO', 'Post-UTME'];
-const EXAM_LOGO: Record<string, string> = { UTME: 'jamb', WAEC: 'waec', NECO: 'neco' };
-const EXAM_NOTE: Record<string, string> = { UTME: 'UTME past questions', WAEC: 'WASSCE practice', NECO: 'SSCE practice', 'Post-UTME': 'School screening' };
-const TONES = ['orange', 'teal', 'blue', 'purple', 'green', 'yellow', 'rose', 'cyan'];
-const NEWS_TONE: Record<string, string> = { Admissions: 'blue', 'Exam tips': 'orange', 'i-Tutor update': 'teal' };
-
-const subjectCode = (s: string) => (s === 'Mathematics' ? 'x²' : s.slice(0, 2));
-const subjectName = (s: string) => (s === 'English' ? 'Use of English' : s);
-
-const ago = (iso: string) => {
-  const days = Math.round((Date.now() - new Date(`${iso}T12:00:00`).getTime()) / 86_400_000);
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 30) return `${days} days ago`;
-  return new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/** Runs of blocks that share a design, so each run gets one wrapper (.rd or .lp). */
+const runs = (blocks: CmsBlock[]) => {
+  const out: Array<{ isNew: boolean; blocks: CmsBlock[] }> = [];
+  for (const b of blocks) {
+    const isNew = isNewDesign(b.type, true);
+    const last = out[out.length - 1];
+    if (last && last.isNew === isNew) last.blocks.push(b);
+    else out.push({ isNew, blocks: [b] });
+  }
+  return out;
 };
 
 const SEEN_THIS_VISIT = 'itutor-course-finder-visit';
@@ -65,14 +49,10 @@ const finderDue = () => {
 };
 
 export const RdHome: React.FC<Props> = ({ signedIn, onPractise }) => {
-  const stats = useSiteStats();
-  const exams = useExams();
-  const papers = usePaperIndex();
-  const { news } = useCms();
+  useExams();
   const page = usePublicPage(HOME_SLUG);
   const [prompt, setPrompt] = useState<{ exam?: string } | null>(null);
   const [reading, setReading] = useState<NewsItem | null>(null);
-  const [allNews, setAllNews] = useState(false);
   const [finder, setFinder] = useState(false);
 
   // The course finder pops up a few seconds in, once per visit (as before),
@@ -104,32 +84,17 @@ export const RdHome: React.FC<Props> = ({ signedIn, onPractise }) => {
   }, [prompt]);
 
   const practise = (exam?: string) => (signedIn ? onPractise(exam) : setPrompt({ exam }));
+  const env = useMemo<RdHomeEnv>(() => ({ signedIn, practise, openNews: setReading }), [signedIn, onPractise]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The four exam cards: on (Admin → Settings → Exams) opens it; off says "Soon".
-  const examCards = EXAM_ORDER.map((id) => exams.find((e) => e.id === id)).filter((e): e is ExamInfo => !!e);
-
-  // JAMB subjects that have published questions, most questions first.
-  const jamb = exams.find((e) => e.kind === 'jamb' && e.enabled);
-  const perSubject = new Map<string, number>();
-  for (const p of papers ?? []) if (p.exam === (jamb?.id ?? 'UTME')) perSubject.set(p.subject, (perSubject.get(p.subject) ?? 0) + p.count);
-  const subjects = (perSubject.size ? [...perSubject.keys()].sort((a, b) => (perSubject.get(b) ?? 0) - (perSubject.get(a) ?? 0)) : CMS_SUBJECTS).slice(0, 8);
-  const subjectHref = (s: string) => `/past-questions/${slugify(jamb?.label ?? 'JAMB')}/${slugify(s)}`;
-
-  const published = news.filter((n) => n.status === 'published');
-  const shownNews = allNews ? published : published.slice(0, 3);
-
+  // Until the page loads: the built-in homepage (same blocks, same order).
   const saved = page.status === 'ready' ? page.page.blocks : HOME_BLOCKS;
-  // The hero photo is the one set for the homepage in /cms (the live site's),
-  // so the two never differ. Until the page loads: the live site's photo.
-  const heroImage = readImage(page.status === 'ready' ? page.page.blocks.find((b) => b.type === 'hero')?.data.image : undefined);
-  const heroSrc = heroImage.src ? mediaSrc(heroImage.src) : '/images/student-cbt-focus.jpg';
-  const heroAlt = heroImage.src ? heroImage.alt : 'A secondary-school student working at a computer in a school CBT lab';
-  const rest = withReviews(saved).filter((b) => !REPLACED.has(b.type));
+  // While it loads, only the new design's sections (as before): no flash of old content.
+  const blocks = shownBlocks(homeBlocks(saved)).filter((b) => page.status !== 'loading' || isNewDesign(b.type, true));
 
   return (
-    <>
-      <div className="rd rd-home">
+    <RdHomeContext.Provider value={env}>
       {!signedIn && (
+      <div className="rd rd-home rd-home--top">
         <section className="guest-note">
           <div>
             <span className="guest-icon">
@@ -143,131 +108,21 @@ export const RdHome: React.FC<Props> = ({ signedIn, onPractise }) => {
             Create free account <RdIcon name="arrow" size={16} />
           </RdLink>
         </section>
-      )}
-
-      <RdHeroSlider
-        signedIn={signedIn}
-        stats={stats}
-        exams={exams}
-        heroPhoto={{ src: heroSrc, alt: heroAlt, style: heroImage.src ? imageStyle(heroImage) : undefined }}
-        extra={page.status === 'ready' ? page.page.blocks.find((b) => b.type === 'hero')?.data.slides : undefined}
-        onPractise={practise}
-      />
-
-      <section className="section-block exam-section">
-        <div className="section-heading">
-          <div>
-            <h2>Pick your exam</h2>
-          </div>
-          {examCards.some((e) => !e.enabled) && <span className="section-note">More exams are coming soon</span>}
-        </div>
-
-        <div className="exam-grid">
-          {examCards.map((exam, index) => (
-            <button
-              type="button"
-              key={exam.id}
-              className={`exam-card ${EXAM_LOGO[exam.id] ? `ex-${EXAM_LOGO[exam.id]}` : 'post-utme'}`}
-              onClick={() => (exam.enabled ? practise(exam.id) : undefined)}
-              aria-disabled={!exam.enabled || undefined}
-            >
-              {index === 0 && exam.enabled && <span className="exam-badge">Most popular</span>}
-              <span className={`exam-logo${EXAM_LOGO[exam.id] ? '' : ' post-utme-logo'}`}>
-                {EXAM_LOGO[exam.id] ? <img alt={`${exam.label} logo`} src={`/images/exams/${EXAM_LOGO[exam.id]}.png`} /> : <RdIcon name="school" size={25} />}
-              </span>
-              <span className="exam-copy">
-                <strong>{exam.id === 'Post-UTME' ? 'Post-UTME' : `${exam.label} CBT`}</strong>
-                <small>{EXAM_NOTE[exam.id] ?? exam.name}</small>
-              </span>
-              {exam.enabled ? (
-                <span className="round-arrow">
-                  <RdIcon name="arrow" size={18} />
-                </span>
-              ) : (
-                <span className="soon">Soon</span>
-              )}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="content-grid">
-        <div className="section-block subjects-panel">
-          <div className="section-heading compact">
-            <div>
-              <h2>Past questions by subject</h2>
-            </div>
-            <RdLink className="view-link" to={pathForView('syllabus')}>
-              View all <RdIcon name="chevron" size={15} />
-            </RdLink>
-          </div>
-          <div className="subject-grid">
-            {subjects.map((s, i) => (
-              <RdLink to={subjectHref(s)} key={s}>
-                <span className={`subject-icon ${TONES[i % TONES.length]}`}>{subjectCode(s)}</span>
-                <span>{subjectName(s)}</span>
-                <RdIcon name="chevron" size={15} />
-              </RdLink>
-            ))}
-          </div>
-        </div>
-
-        <aside className="quick-panel">
-          <h2>Got 10 minutes?</h2>
-          <p>Answer a short set of timed questions and get your score straight away.</p>
-          <div className="quick-stats">
-            <span>
-              <RdIcon name="clock" size={17} /> Timed
-            </span>
-            <span>
-              <RdIcon name="chart" size={17} /> Instant score
-            </span>
-          </div>
-          <button type="button" onClick={() => practise('UTME')}>
-            Begin quick test <RdIcon name="arrow" size={18} />
-          </button>
-          <div className="quick-pattern" />
-        </aside>
-      </section>
-
-      {published.length > 0 && (
-        <section className="section-block news-section" id="news">
-          <div className="section-heading compact">
-            <div>
-              <h2>Exam news</h2>
-            </div>
-            {published.length > 3 && (
-              <button type="button" className="view-link" onClick={() => setAllNews((v) => !v)}>
-                {allNews ? 'Show fewer' : 'See all news'} <RdIcon name="arrow" size={16} />
-              </button>
-            )}
-          </div>
-          <div className="news-grid">
-            {shownNews.map((item) => (
-              <button type="button" className="rd-news-card" key={item.id} onClick={() => setReading(item)}>
-                <div className={`news-art ${NEWS_TONE[item.category] ?? 'teal'}`}>
-                  {item.image ? <img src={mediaSrc(item.image)} alt="" loading="lazy" decoding="async" /> : <RdIcon name="news" size={26} />}
-                </div>
-                <div className="news-copy">
-                  <span>{item.category}</span>
-                  <h3>{item.title}</h3>
-                  <small>
-                    {ago(item.date)} · {item.readMinutes} min read
-                  </small>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
       </div>
+      )}
 
-      {/* The rest of the homepage: existing design, edited in /cms. */}
-      {page.status !== 'loading' && rest.length > 0 && (
-        <div className="lp rd-lp">
-          <BlockList blocks={rest} />
-        </div>
+      {runs(blocks).map((run, i) =>
+        run.isNew ? (
+          <div className="rd rd-home rd-home--run" key={`n${i}`}>
+            {run.blocks.map((b) => (
+              <BlockView key={b.id} block={b} />
+            ))}
+          </div>
+        ) : (
+          <div className="lp rd-lp rd-lp--blocks" key={`o${i}`}>
+            <BlockList blocks={run.blocks} />
+          </div>
+        ),
       )}
       <div className="lp rd-lp">
         <SiteFooter />
@@ -305,6 +160,6 @@ export const RdHome: React.FC<Props> = ({ signedIn, onPractise }) => {
         </div>
         </div>
       )}
-    </>
+    </RdHomeContext.Provider>
   );
 };
