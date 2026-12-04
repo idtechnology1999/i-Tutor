@@ -7,6 +7,11 @@ import { examsOf } from '../../lib/student-exams';
 import { useSiteStats } from '../../lib/site-stats';
 import { isWhatsappChannel, publicWhatsappLink } from '../../services/whatsapp';
 import { useCredits } from '../../services/credits';
+import { usePublicPage } from '../../cms/usePage';
+import { HOME_SLUG } from '../../services/pages';
+import { shownBlocks } from '../../cms/render';
+import { homeBlocks } from './RdHomeBlocks';
+import { publicTeamShared } from '../../services/team';
 import { RdIcon, RdLink, RdLogo } from './RdIcon';
 import type { RdIconName } from './RdIcon';
 
@@ -117,6 +122,29 @@ export const RdShell: React.FC<Props> = ({ activeView, signedIn, profile, isTuto
   const rail = collapsed ? ' rail-collapsed' : '';
   const close = () => setMenuOpen(false);
 
+  // "About i-Tutor": a link for each homepage section that is switched on in
+  // /cms (switch a section off and its link goes too).
+  const home = usePublicPage(HOME_SLUG);
+  const onHome = new Set(
+    home.status === 'ready' ? shownBlocks(homeBlocks(home.page.blocks)).map((b) => String(b.data.anchor ?? '').trim() || b.type) : [],
+  );
+  // The Team section only shows once someone is added in Admin → Team.
+  const [hasTeam, setHasTeam] = useState(false);
+  useEffect(() => {
+    if (signedIn) return;
+    let alive = true;
+    void publicTeamShared().then((t) => alive && setHasTeam(t.length > 0));
+    return () => {
+      alive = false;
+    };
+  }, [signedIn]);
+  const about = [
+    { label: 'Features', to: '/#features', anchor: 'features' },
+    { label: 'How it works', to: '/#how', anchor: 'how' },
+    { label: 'Pricing', to: '/#pricing', anchor: 'pricing' },
+    { label: 'Team', to: '/#team', anchor: 'team' },
+  ].filter((item) => onHome.has(item.anchor) && (item.anchor !== 'team' || hasTeam));
+
   return (
     <div className="rd-shell">
       <div className="rd">
@@ -218,15 +246,11 @@ export const RdShell: React.FC<Props> = ({ activeView, signedIn, profile, isTuto
             )}
           </nav>
 
-          {!signedIn && (
+          {!signedIn && about.length > 0 && (
             <>
               <p className="nav-label">About i-Tutor</p>
               <nav className="main-nav">
-                {[
-                  { label: 'Features', to: '/#features' },
-                  { label: 'How it works', to: '/#how' },
-                  { label: 'Pricing', to: '/#pricing' },
-                ].map((item) => (
+                {about.map((item) => (
                   <RdLink key={item.label} to={item.to} onGo={close} data-label={item.label}>
                     <RdIcon name="chevron" size={16} />
                     <span>{item.label}</span>

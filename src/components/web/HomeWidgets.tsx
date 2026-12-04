@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BadgeCheck, BookOpenCheck, MessageSquareText, PenLine } from 'lucide-react';
-import { publicTeam } from '../../services/team';
+import { publicTeam, publicTeamShared } from '../../services/team';
 import type { TeamMember } from '../../services/admin';
 import type { Institution } from '../../types';
 import { SSCE_CLASSES } from '../../data/courses';
@@ -153,10 +153,11 @@ export const TeamSection: React.FC<{ id?: string; kicker: string; title: string;
   const [team, setTeam] = useState<TeamMember[]>([]);
 
   useEffect(() => {
-    publicTeam()
+    // The editor always asks afresh (an admin may have just added someone).
+    (editing ? publicTeam() : publicTeamShared())
       .then(setTeam)
       .catch(() => setTeam([]));
-  }, []);
+  }, [editing]);
 
   if (!team.length && !editing) return null;
 

@@ -34,6 +34,18 @@ const writeCache = (slug: string, page: PublicPage | null) => {
 
 export const isPreview = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('preview');
 
+/* The homepage is read by the page and by the menu at the same time: one
+   request between them (kept for a few seconds). */
+const inFlight = new Map<string, { at: number; page: Promise<PublicPage | null> }>();
+const fetchShared = (slug: string, preview: boolean) => {
+  if (preview) return fetchPublicPage(slug, true);
+  const hit = inFlight.get(slug);
+  if (hit && Date.now() - hit.at < 5000) return hit.page;
+  const page = fetchPublicPage(slug);
+  inFlight.set(slug, { at: Date.now(), page });
+  return page;
+};
+
 export function usePublicPage(slug: string): PageState {
   const [preview] = useState(isPreview);
   const [state, setState] = useState<PageState>(() => {
@@ -43,7 +55,7 @@ export function usePublicPage(slug: string): PageState {
 
   useEffect(() => {
     let alive = true;
-    fetchPublicPage(slug, preview)
+    fetchShared(slug, preview)
       .then((page) => {
         if (!alive) return;
         setState(page ? { status: 'ready', page } : { status: 'missing', page: null });
