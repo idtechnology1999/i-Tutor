@@ -159,7 +159,7 @@ const StudentDetail: React.FC<{ s: LinkStudent; link: AdminExamLink; nav: AdminN
           </p>
           <ul className="xl-bars">
             {s.perSubject.map((p) => (
-              <Bar key={p.subject} label={p.subject} value={p.score} max={100} text={`${p.score}`} />
+              <Bar key={p.subject} label={p.subject} value={p.score} max={100} text={`${p.score}% (${p.correct} of ${p.total})`} />
             ))}
           </ul>
           {s.weak.length > 0 && <p className="adm-muted">Missed most: {s.weak.map((w) => `${w.topic} (${w.subject}, ${w.missed})`).join('; ')}</p>}
@@ -286,7 +286,7 @@ export const AdminLinkReport: React.FC<{ link: AdminExamLink; nav: AdminNav; onB
   const download = () =>
     downloadCsv(`i-tutor-${link.code}-results.csv`, [
       ['Link', linkAddress(link.code)],
-      ['Name', 'Email', 'School', 'Target school', 'Course', 'Score (400)', ...link.subjects, 'Correct', 'Questions', 'Answered', 'Minutes', 'Status', 'New student', 'Set up account', 'AI prompts', 'Other practice', 'Minutes on i-Tutor', 'Review stars', 'Emails sent', 'Started', 'Last active'],
+      ['Name', 'Email', 'School', 'Target school', 'Course', 'Score (400)', ...link.subjects.map((x) => `${x} (%)`), 'Correct', 'Questions', 'Answered', 'Minutes', 'Status', 'New student', 'Set up account', 'AI prompts', 'Other practice', 'Minutes on i-Tutor', 'Review stars', 'Emails sent', 'Started', 'Last active'],
       ...students.map((s) => [
         plain(s.name),
         plain(s.email),
@@ -368,7 +368,7 @@ export const AdminLinkReport: React.FC<{ link: AdminExamLink; nav: AdminNav; onB
             </p>
             <ul className="xl-bars">
               {report.subjects.map((s) => (
-                <Bar key={s.subject} label={s.subject} value={s.average} max={100} text={report.finished ? String(s.average) : '–'} />
+                <Bar key={s.subject} label={s.subject} value={s.average} max={100} text={report.finished ? `${s.average}%` : '–'} />
               ))}
             </ul>
           </section>
@@ -382,7 +382,7 @@ export const AdminLinkReport: React.FC<{ link: AdminExamLink; nav: AdminNav; onB
                       {s.school}
                     </button>
                     <small>
-                      {s.students} student{s.students === 1 ? '' : 's'} · average {s.average ?? '–'}
+                      {s.students} student{s.students === 1 ? '' : 's'} · average {s.average ?? '–'}/400
                     </small>
                   </li>
                 ))}
@@ -452,9 +452,24 @@ export const AdminLinkReport: React.FC<{ link: AdminExamLink; nav: AdminNav; onB
                         <span className="adm-chip is-draft">Writing now</span>
                       )}
                     </td>
-                    {link.subjects.map((x) => (
-                      <td key={x}>{scoreOf(s, x)}</td>
-                    ))}
+                    {link.subjects.map((x) => {
+                      // Each subject's mark is out of 100, so it reads as a percentage.
+                      const p = s.perSubject.find((q) => q.subject === x);
+                      return (
+                        <td key={x}>
+                          {p ? (
+                            <>
+                              <strong>{p.score}%</strong>
+                              <small>
+                                {p.correct} of {p.total}
+                              </small>
+                            </>
+                          ) : (
+                            '–'
+                          )}
+                        </td>
+                      );
+                    })}
                     <td>
                       <span className={`adm-chip ${s.setUp ? 'is-live' : 'is-draft'}`}>{s.setUp ? 'Set up' : 'Not set up'}</span>
                       <small>
