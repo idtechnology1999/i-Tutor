@@ -5,7 +5,7 @@ import { DIAGNOSTIC_QUESTIONS } from '../data/nigerian-curriculum';
 import { NEWS } from '../data/news';
 import type { NewsItem } from '../data/news';
 import { COURSE_SEED, FACULTY_SET_SEED } from '../data/courses';
-import { api, isLive } from '../services/api';
+import { API_BASE, api, isLive } from '../services/api';
 import type { CourseExam, FacultySet } from '../data/courses';
 
 export type { FacultySet };
@@ -100,6 +100,8 @@ export interface CmsQuestion {
 
 export interface CmsNews extends NewsItem {
   status: Status;
+  /** When the news watcher found it online: a draft waiting to be checked. */
+  foundAt?: string;
 }
 
 export interface CmsCourse {
@@ -261,6 +263,7 @@ let syncScope: 'student' | 'admin' = 'student';
 export function syncQuestions(scope: 'student' | 'admin' = syncScope): Promise<void> {
   if (!isLive) return Promise.resolve();
   syncScope = scope;
+  void syncNews(scope);
   if (scope === 'student') return syncIndex();
   // The practice bank isn't loaded whole: students get random sets, and
   // Admin → Practice questions pages through it (services/practice).
@@ -300,8 +303,11 @@ let bankVersion = '';
 function syncIndex(): Promise<void> {
   // Not "/api/questions/index": Vercel's clean addresses redirect any address
   // ending in /index (to /api/questions, the whole bank). vercel.json sends
-  // this one to the server's index, and the server answers to it as well.
-  const get = () => api<{ version: string; papers: PaperInfo[] }>('/api/question-papers', { timeout: 30_000 });
+  // this one to the server's index. Talking to the server directly (npm run
+  // dev:live, or VITE_API_DIRECT) there's no Vercel in between, so ask for the
+  // server's own address, which every server version has.
+  const path = API_BASE ? '/api/questions/index' : '/api/question-papers';
+  const get = () => api<{ version: string; papers: PaperInfo[] }>(path, { timeout: 30_000 });
   return get()
     .catch(() => new Promise<void>((r) => window.setTimeout(r, 3000)).then(get))
     .then((index) => {
@@ -410,12 +416,54 @@ const inBatches = async (ids: number[], send: (part: number[]) => Promise<unknow
 };
 
 /** Live: send a change to the server. If it's refused, say why and reload what the server has. */
+/* ------------------------------------------------------------- Live news
+   The database owns the news: the website shows what's published there, and
+   Admin → News edits it there (drafts included, and the drafts the news
+   watcher finds online). Until anything is published, the starter articles stay. */
+
+export function syncNews(scope: 'student' | 'admin' = syncScope): Promise<void> {
+  if (!isLive) return Promise.resolve();
+  return api<CmsNews[]>(scope === 'admin' ? '/api/admin/news' : '/api/news', { timeout: 30_000 })
+    .then(async (rows) => {
+      if (scope === 'student' && !rows.length) return;
+      // First time on the server: it starts with the built-in articles the
+      // site has been showing, so nothing disappears from the homepage.
+      // Anything else saved only in this browser goes up as a DRAFT: it was
+      // never on the live site, so the admin checks it before anyone sees it.
+      if (scope === 'admin' && !rows.length && state.news.length) {
+        const builtIn = new Set(NEWS.map((n) => n.id));
+        rows = await Promise.all(
+          state.news.map((n) =>
+            api<CmsNews>(`/api/admin/news/${encodeURIComponent(n.id)}`, {
+              method: 'PUT',
+              body: toServerNews(builtIn.has(n.id) ? n : { ...n, status: 'draft' }),
+            }),
+          ),
+        );
+      }
+      state = { ...state, news: rows };
+      listeners.forEach((l) => l());
+    })
+    .catch(() => undefined);
+}
+
 const remote = (work: Promise<unknown>) => {
   work.catch((error: Error) => {
     report(error.message);
     void syncQuestions();
   });
 };
+
+/** A news change the server refused: say so and reload the news from the server. */
+const remoteNews = (work: Promise<unknown>) => {
+  work.then(() => undefined, (error: Error) => {
+    report(error.message);
+    void syncNews('admin');
+  });
+};
+
+/** The fields the server's news form takes (not the id, nor when it was found). */
+const toServerNews = ({ id: _id, foundAt: _found, ...n }: CmsNews) => n;
 
 const bankKey = (q: Pick<CmsQuestion, 'examType' | 'subject' | 'question'>) => `${q.examType}|${q.subject}|${questionKey(q.question)}`;
 
@@ -616,11 +664,13 @@ export const cms = {
     const news = exists ? state.news.map((n) => (n.id === item.id ? item : n)) : [item, ...state.news];
     news.sort((a, b) => b.date.localeCompare(a.date));
     commit({ ...state, news }, `${exists ? 'Updated' : 'Added'} news: “${item.title}”.`);
+    if (isLive) remoteNews(api(`/api/admin/news/${encodeURIComponent(item.id)}`, { method: 'PUT', body: toServerNews(item) }));
   },
 
   deleteNews(id: string) {
     const item = state.news.find((n) => n.id === id);
     commit({ ...state, news: state.news.filter((n) => n.id !== id) }, `Deleted news: “${item?.title ?? id}”.`);
+    if (isLive) remoteNews(api(`/api/admin/news/${encodeURIComponent(id)}`, { method: 'DELETE' }));
   },
 
   publishNews(ids: string[]) {
@@ -629,6 +679,7 @@ export const cms = {
       { ...state, news: state.news.map((n) => (set.has(n.id) ? { ...n, status: 'published' as Status } : n)) },
       `Published ${ids.length} news article${ids.length === 1 ? '' : 's'}.`,
     );
+    if (isLive && ids.length) remoteNews(api('/api/admin/news/publish', { method: 'POST', body: { ids } }));
   },
 
   /** Record something done outside the content store (e.g. an email sent). */

@@ -49,6 +49,7 @@ import { adminLogout, currentAdminAccount } from '../../services/admin-auth';
 import type { AdminAccount } from '../../services/admin-auth';
 import { isLive } from '../../services/api';
 import { REVIEWS_CHANGED, waitingReviews } from '../../services/reviews';
+import { NEWS_CHANGED, newsWatch } from '../../services/news';
 import { CmsApp } from '../cms/CmsApp';
 import { isCmsPath } from '../../lib/router';
 
@@ -253,6 +254,39 @@ export const AdminApp: React.FC<{
     };
   }, [signedIn, mustChange]);
 
+  // News the watcher found online, waiting to be checked: the News badge and a
+  // pop-up when more arrive. Checked every 5 minutes and on coming back to the tab.
+  const [newsFound, setNewsFound] = useState(0);
+  useEffect(() => {
+    if (!isLive || !signedIn || mustChange) return;
+    let live = true;
+    let before: number | null = null;
+    const check = (announce: boolean) =>
+      newsWatch()
+        .then(({ waiting: n }) => {
+          if (!live) return;
+          if (announce && before !== null && n > before) {
+            const more = n - before;
+            setToast((prev) => ({ id: (prev?.id ?? 0) + 1, text: more === 1 ? 'New exam news was found online. Check it in News.' : `${more} new exam stories were found online. Check them in News.` }));
+          }
+          before = n;
+          setNewsFound(n);
+        })
+        .catch(() => undefined);
+    void check(false);
+    const poll = () => document.visibilityState === 'visible' && void check(true);
+    const acted = () => void check(false);
+    const timer = window.setInterval(poll, 5 * 60_000);
+    document.addEventListener('visibilitychange', poll);
+    window.addEventListener(NEWS_CHANGED, acted);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
+      window.removeEventListener(NEWS_CHANGED, acted);
+    };
+  }, [signedIn, mustChange]);
+
   // Changes the server refused (e.g. a duplicate paper) are reported, then the bank reloads.
   useEffect(() => onCmsError((text) => setToast((prev) => ({ id: (prev?.id ?? 0) + 1, text }))), []);
 
@@ -322,10 +356,10 @@ export const AdminApp: React.FC<{
           onClick={() => setMenuOpen((o) => !o)}
           aria-expanded={menuOpen}
           aria-controls="adm-menu"
-          aria-label={menuOpen ? 'Close menu' : `Open menu${waiting > 0 ? `, ${waiting} new reviews` : ''}`}
+          aria-label={menuOpen ? 'Close menu' : `Open menu${waiting > 0 ? `, ${waiting} new reviews` : ''}${newsFound > 0 ? `, ${newsFound} news to check` : ''}`}
         >
           {menuOpen ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
-          {!menuOpen && waiting > 0 && <span className="adm-side__dot" aria-hidden />}
+          {!menuOpen && (waiting > 0 || newsFound > 0) && <span className="adm-side__dot" aria-hidden />}
         </button>
         <button type="button" className="adm-side__auto" onClick={() => setAutoOpen(true)}>
           <Workflow size={18} aria-hidden />
@@ -350,6 +384,11 @@ export const AdminApp: React.FC<{
               {id === 'reviews' && waiting > 0 && (
                 <b className="adm-side__count is-alert" aria-label={`${waiting} waiting for approval`}>
                   {waiting > 99 ? '99+' : waiting}
+                </b>
+              )}
+              {id === 'news' && newsFound > 0 && (
+                <b className="adm-side__count is-alert" aria-label={`${newsFound} found online, waiting to be checked`}>
+                  {newsFound > 99 ? '99+' : newsFound}
                 </b>
               )}
               {id === 'practice' && practiceCount > 0 && <b className="adm-side__count">{practiceCount}</b>}

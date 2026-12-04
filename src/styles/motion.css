@@ -31,19 +31,18 @@
 
 /* ------------------------------------------------------------------ Reveals */
 
+/* A short, plain fade: no blur (heavy on older phones, and a template look). */
 [data-reveal] {
   opacity: 0;
-  filter: blur(10px);
-  transform: translate3d(0, 28px, 0);
+  transform: translate3d(0, 12px, 0);
   transition:
-    opacity 800ms var(--ease-out-quint),
-    filter 800ms var(--ease-out-quint),
-    transform 1100ms var(--spring-soft);
+    opacity 450ms var(--ease-out-quint),
+    transform 600ms var(--ease-out-quint);
   transition-delay: var(--reveal-delay, 0ms);
 }
 
 [data-reveal='scale'] {
-  transform: scale(0.94);
+  transform: scale(0.98);
 }
 
 [data-reveal].is-in {

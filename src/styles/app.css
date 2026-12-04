@@ -16,9 +16,8 @@
   color: var(--ink);
 }
 
-.ui-page h1,
-.ui-page h2,
-.ui-page h3 {
+/* Not inside the redesign's sections (.rd), which colour their own headings. */
+.ui-page :is(h1, h2, h3):not(.rd *) {
   color: var(--ink);
   font-family: var(--font-display);
 }

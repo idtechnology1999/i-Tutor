@@ -1,11 +1,11 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { DiagnosticQuestion, UserProfile } from './types';
-import { Navbar } from './components/web/Navbar';
+import { RdShell } from './components/rd/RdShell';
+import { RdHome } from './components/rd/RdHome';
 import { isLiveExam, liveExamNames, loadExams, useExams } from './lib/exams';
 import { initMotion } from './lib/motion';
 import { useRouter, pathForView, isAccountFlowView, isAppView, paperPathParts, slugify } from './lib/router';
 import type { AppView } from './lib/router';
-import { HomePageView } from './components/web/HomePageView';
 import { CmsContext } from './cms/read';
 import { CreditWarning } from './components/web/CreditWarning';
 import type { CmsEnv } from './cms/read';
@@ -171,6 +171,11 @@ export function App() {
   const isTake = activeView === 'take';
   const fullScreen = isCbt || isTake;
   const inApp = isAppView(activeView);
+  // The redesign's frame (sidebar, top bar, phone tab bar) is around every page
+  // except the exam and the sign-up / setup screens, which have their own layout.
+  const inShell = !fullScreen && !isAccountFlowView(activeView);
+  // Demo mode has its sample student; the live site needs a signed-in account.
+  const signedIn = hasAccount || !isLive;
 
   // The site was opened straight on /exam (typed, bookmarked or refreshed): with
   // no unfinished exam to carry on, that goes to the dashboard, not a new exam.
@@ -186,8 +191,15 @@ export function App() {
   // wanted, e.g. /upgrade to pay. Demo mode keeps its sample student.
   const needsLogin = isLive && STUDENT_ONLY.has(activeView);
   const waitingForLogin = needsLogin && (!authChecked || !hasAccount);
+  // Signing out from a student page: the page change to the homepage lands a
+  // moment after "signed out" (it's animated), so for that moment it looks like
+  // a visitor on a student page. They're leaving on purpose: no sign-up redirect.
+  const signingOut = useRef(false);
   useEffect(() => {
-    if (!needsLogin || !authChecked || hasAccount) return;
+    if (!STUDENT_ONLY.has(activeView)) signingOut.current = false;
+  }, [activeView]);
+  useEffect(() => {
+    if (!needsLogin || !authChecked || hasAccount || signingOut.current) return;
     try {
       // A typed /exam isn't remembered: after signing up they land on the
       // dashboard, not straight in an exam. (An exam button inside the site is.)
@@ -351,6 +363,7 @@ export function App() {
 
   /** Signs out; resolves once the server has ended the session. */
   const forgetStudent = async () => {
+    signingOut.current = true;
     // A shared phone or café computer must not keep getting this student's reminders.
     void turnOffPush();
     const ended = logOut().catch(() => {
@@ -406,20 +419,7 @@ export function App() {
   // a plain loading screen, never the built-in sample student.
   if (waitingForLogin) return <div className="page-loading" aria-busy="true" />;
 
-  return (
-    <div className="app-container">
-      {!fullScreen && (
-        <Navbar
-          activeView={activeView}
-          onChangeView={goTo}
-          profile={profile}
-          isTutorOpen={isTutorOpen}
-          onToggleTutor={() => setIsTutorOpen(!isTutorOpen)}
-        />
-      )}
-
-      <CmsContext.Provider value={cmsEnv}>
-      <main>
+  const pages = (
         <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
         {isCbt && (
           <CBTExamView
@@ -458,7 +458,9 @@ export function App() {
           />
         )}
 
-        {activeView === 'home' && <HomePageView />}
+        {activeView === 'home' && (
+          <RdHome signedIn={signedIn} onPractise={(exam) => goTo(exam === 'Post-UTME' && isLiveExam('Post-UTME') ? 'postutme' : 'dashboard')} />
+        )}
 
         {activeView === 'page' && <CmsPageView key={path} slug={path.replace(/^\/+|\/+$/g, '').toLowerCase()} onHome={() => goTo('home')} />}
 
@@ -538,8 +540,9 @@ export function App() {
             onUpdateProfile={handleUpdateProfile}
             onUpgrade={() => goTo('upgrade')}
             onLogOut={() => {
-              void forgetStudent();
+              // Home first: signing out on a students-only page would send them to sign up.
               goTo('home');
+              void forgetStudent();
             }}
           />
         )}
@@ -560,7 +563,29 @@ export function App() {
           />
         )}
         </Suspense>
-      </main>
+  );
+
+  return (
+    <div className="app-container">
+      <CmsContext.Provider value={cmsEnv}>
+        {inShell ? (
+          <RdShell
+            activeView={activeView}
+            signedIn={signedIn}
+            profile={profile}
+            isTutorOpen={isTutorOpen}
+            onToggleTutor={() => setIsTutorOpen(!isTutorOpen)}
+            onLogOut={() => {
+              // Home first: signing out on a students-only page would send them to sign up.
+              goTo('home');
+              void forgetStudent();
+            }}
+          >
+            {pages}
+          </RdShell>
+        ) : (
+          <main>{pages}</main>
+        )}
       </CmsContext.Provider>
 
       {/* Running-low notice for the AI allowance; not during a timed exam. */}
@@ -583,16 +608,6 @@ export function App() {
       </Suspense>
       )}
 
-      {!fullScreen && activeView !== 'home' && activeView !== 'page' && (
-        <footer className={`app-footer${activeView === 'classroom' || activeView === 'syllabus' ? ' app-footer--desktop-only' : ''}`}>
-          <div className="container app-footer__inner">
-            <span>
-              <strong>i-Tutor</strong> · {liveExamNames() || 'JAMB'} practice
-            </span>
-            <span>© {new Date().getFullYear()} i-Tutor, a subsidiary of IDTECH · Not affiliated with JAMB</span>
-          </div>
-        </footer>
-      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Clock3, ExternalLink, Newspaper, X } from 'lucide-react';
 import { useCms } from '../../lib/cms';
+import { mediaSrc } from '../../cms/read';
 import type { NewsCategory, NewsItem } from '../../data/news';
 
 const FILTERS: Array<'All' | NewsCategory> = ['All', 'Admissions', 'Exam tips', 'i-Tutor update'];
@@ -13,7 +14,7 @@ const toneFor = (category: NewsCategory) =>
 
 /* --------------------------------------------------------------- Reader */
 
-const NewsReader: React.FC<{ item: NewsItem; onClose: () => void }> = ({ item, onClose }) => {
+export const NewsReader: React.FC<{ item: NewsItem; onClose: () => void }> = ({ item, onClose }) => {
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -43,7 +44,7 @@ const NewsReader: React.FC<{ item: NewsItem; onClose: () => void }> = ({ item, o
         onClick={(e) => e.stopPropagation()}
       >
         <div className="news-reader__media">
-          <img src={item.image} alt={item.imageAlt} width={1280} height={960} loading="lazy" decoding="async" />
+          <img src={mediaSrc(item.image)} alt={item.imageAlt} width={1280} height={960} loading="lazy" decoding="async" />
           <button type="button" className="news-reader__close" onClick={onClose} aria-label="Close article">
             <X size={20} aria-hidden />
           </button>
@@ -59,12 +60,13 @@ const NewsReader: React.FC<{ item: NewsItem; onClose: () => void }> = ({ item, o
               <Clock3 size={14} aria-hidden /> {item.readMinutes} min read
             </span>
           </p>
+          {item.source && /^\/uploads\/news-/.test(item.image) && <p className="news-reader__credit">Photo: {item.source}</p>}
           {item.body.map((para) => (
             <p key={para.slice(0, 24)} className="news-reader__p">
               {para}
             </p>
           ))}
-          {item.source && item.sourceUrl && (
+          {item.source && item.sourceUrl && /^https?:\/\//i.test(item.sourceUrl) && (
             <a className="news-reader__source" href={item.sourceUrl} target="_blank" rel="noreferrer">
               Source: {item.source} <ExternalLink size={14} aria-hidden />
             </a>
@@ -117,7 +119,7 @@ export const NewsSection: React.FC = () => {
           <div className="news__grid" key={filter}>
             <button type="button" className="news-card news-card--lead" onClick={() => setOpen(lead)}>
               <span className="news-card__media">
-                <img src={lead.image} alt={lead.imageAlt} width={1280} height={960} loading="lazy" decoding="async" />
+                <img src={mediaSrc(lead.image)} alt={lead.imageAlt} width={1280} height={960} loading="lazy" decoding="async" />
               </span>
               <span className="news-card__text">
                 <span className={`lp-badge lp-badge--${toneFor(lead.category)}`}>{lead.category}</span>
@@ -143,7 +145,7 @@ export const NewsSection: React.FC = () => {
                   onClick={() => setOpen(item)}
                 >
                   <span className="news-card__media">
-                    <img src={item.image} alt={item.imageAlt} width={1280} height={960} loading="lazy" decoding="async" />
+                    <img src={mediaSrc(item.image)} alt={item.imageAlt} width={1280} height={960} loading="lazy" decoding="async" />
                   </span>
                   <span className="news-card__text">
                     <span className={`news-card__cat is-${toneFor(item.category)}`}>{item.category}</span>

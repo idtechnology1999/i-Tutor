@@ -13,6 +13,9 @@ const ICON: Record<StudentExam, typeof Check | undefined> = {
   NABTEB: Wrench,
 };
 
+/** The exam bodies' own logos (from the redesign). */
+const LOGO: Partial<Record<StudentExam, string>> = { UTME: 'jamb', WAEC: 'waec', NECO: 'neco' };
+
 interface Props {
   selected: StudentExam[];
   onToggle: (exam: StudentExam) => void;
@@ -32,8 +35,8 @@ export const ExamPicker: React.FC<Props> = ({ selected, onToggle }) => (
           aria-pressed={on}
           onClick={() => onToggle(e.id)}
         >
-          <span className="exam-pick__icon">
-            <Icon size={22} aria-hidden />
+          <span className={`exam-pick__icon${LOGO[e.id] ? ' has-logo' : ''}`}>
+            {LOGO[e.id] ? <img src={`/images/exams/${LOGO[e.id]}.png`} alt="" width={30} height={30} /> : <Icon size={22} aria-hidden />}
           </span>
           <span className="exam-pick__text">
             <strong>{e.name}</strong>

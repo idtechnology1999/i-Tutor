@@ -21,7 +21,7 @@ interface Usage {
 }
 
 const naira = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
-const LABELS: Record<string, string> = { ...KIND_LABEL, admissions: 'Admission checks (sign-up)', 'course-finder': 'Course finder (sign-up)' };
+const LABELS: Record<string, string> = { ...KIND_LABEL, admissions: 'Admission checks (sign-up)', 'course-finder': 'Course finder (sign-up)', news: 'News watcher (finds exam news)' };
 
 export const AdminAiUsage: React.FC<{ nav: AdminNav }> = () => {
   const [span, setSpan] = useState(30);

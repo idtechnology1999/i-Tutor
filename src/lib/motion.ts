@@ -69,7 +69,9 @@ function initReveals(root: ParentNode) {
           revealObserver?.unobserve(entry.target);
         });
       },
-      { threshold: 0.12, rootMargin: '0px 0px -8% 0px' },
+      // Any part on screen counts: a section taller than the screen can never
+      // show a fixed share of itself, and would stay hidden.
+      { threshold: 0, rootMargin: '0px 0px -6% 0px' },
     );
   }
 

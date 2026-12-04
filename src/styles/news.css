@@ -411,3 +411,10 @@
     animation: ui-up 460ms var(--ease-ios, ease) both;
   }
 }
+
+/* Credit for a photo taken from the news article itself. */
+.news-reader__credit {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted, #5b6b69);
+}

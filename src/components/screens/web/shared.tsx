@@ -3,6 +3,8 @@ import { OnboardingStepsContext } from './onboarding-context';
 import { screenText, useScreenText } from '../../../cms/screens';
 import { googleClientId, googleEnabled } from '../../../services/auth';
 import { image as readImage, imageStyle, mediaSrc } from '../../../cms/read';
+import { useSiteStats } from '../../../lib/site-stats';
+import { RdIcon, RdLink, RdLogo } from '../../rd/RdIcon';
 import {
   CheckIcon,
   ShieldCheckIcon,
@@ -178,38 +180,75 @@ interface AuthShellProps {
 }
 
 /**
- * Two-column website layout for the account screens: the form on the left,
- * a persistent reassurance panel on the right. On narrow viewports the aside
- * drops below the form rather than being hidden, so the trust signals survive
- * on mobile too.
+ * The account screens (sign up, log in, code, password) in the redesign's
+ * split layout: a story panel with a real i-Tutor photo on the left, the form
+ * on the right. The text is still editable in /cms → Screens. `aside` (the old
+ * photo panel) is kept for the CMS editor's previews but no longer shown here.
  */
 export const AuthShell: React.FC<AuthShellProps> = ({
   eyebrow,
   title,
   lede,
-  aside,
   children,
   footer,
-  narrow,
-  photo,
   screen,
   vars,
 }) => {
   const cms = useScreenText(screen);
+  const stats = useSiteStats();
   const shownLede = screenText(cms.lede, lede ?? '', vars);
   return (
-    <div className={`auth${photo ? ' auth--photo' : ''}`} data-screen={screen}>
-      <div className="auth__frame">
-        <div className="auth__main">
-          <header className={`auth__head${narrow ? ' auth__head--narrow' : ''}`}>
-            <p className="auth__eyebrow">{screenText(cms.eyebrow, eyebrow, vars)}</p>
-            <h1 className="auth__title">{screenText(cms.title, title, vars)}</h1>
-            {shownLede ? <p className="auth__lede">{shownLede}</p> : null}
-          </header>
-          {children}
-          {footer ? <div className="auth__foot">{footer}</div> : null}
-        </div>
-        <aside className="auth__aside">{aside}</aside>
+    <div className="rd rd-auth" data-screen={screen}>
+      <div className="auth-page">
+        <section className="auth-story">
+          <div className="auth-logo">
+            <RdLogo invert />
+          </div>
+          <div className="auth-story-content">
+            <span className="auth-story-label">Built for focused preparation</span>
+            <h1>
+              Your next best score starts with the <em>right practice.</em>
+            </h1>
+            <p>Work through real exam questions, understand every answer and see exactly where to improve.</p>
+            <div className="auth-proof">
+              <span>
+                <RdIcon name="check" size={16} />
+              </span>
+              <div>
+                <strong>Practice that feels like the real exam</strong>
+                <small>Timed CBT sessions, clear explanations and useful progress insights.</small>
+              </div>
+            </div>
+          </div>
+          {stats && (
+            <div className="auth-question-preview">
+              <div>
+                <span>Ready for you</span>
+                <b>Past questions with answers</b>
+              </div>
+              <strong>{stats.questions}</strong>
+            </div>
+          )}
+        </section>
+
+        <section className="auth-form-side">
+          <div className="auth-mobile-logo">
+            <RdLogo />
+          </div>
+          <RdLink className="auth-back" to="/">
+            <RdIcon name="arrow" size={17} /> Back to home
+          </RdLink>
+          <div className="auth-form-wrap">
+            <span className="section-kicker">{screenText(cms.eyebrow, eyebrow, vars)}</span>
+            <h2>{screenText(cms.title, title, vars)}</h2>
+            {shownLede ? <p>{shownLede}</p> : null}
+            {children}
+            {footer ? <div className="auth__foot rd-auth-foot">{footer}</div> : null}
+            <p className="auth-secure">
+              <RdIcon name="lock" size={14} /> Your information is encrypted and securely stored.
+            </p>
+          </div>
+        </section>
       </div>
     </div>
   );
@@ -388,7 +427,10 @@ interface OnboardingShellProps {
 
 export const ONBOARDING_TOTAL = ONBOARDING_STEPS.length;
 
-/** Page frame for A09–A14: rail on the left, step content in the middle. */
+/**
+ * Page frame for the setup steps, in the redesign's layout: a sidebar with the
+ * steps on the left, the step in the middle. Each step's content is unchanged.
+ */
 export const OnboardingShell: React.FC<OnboardingShellProps> = ({
   step,
   title,
@@ -405,11 +447,13 @@ export const OnboardingShell: React.FC<OnboardingShellProps> = ({
   const labels = flow?.labels ?? steps;
   const current = flow?.current ?? step;
   return (
-    <div className="onboard">
-      <div className="onboard__frame">
-        <aside className="onboard__rail">
-          <StepRail current={current} steps={labels} total={labels.length} />
-          <div className="onboard__rail-note">
+    <div className="rd rd-onboard">
+      <div className="onboarding-page">
+        <aside className="onboarding-sidebar">
+          <RdLogo href="/dashboard" invert />
+          <div className="onboarding-side-copy">
+            <span>Quick setup</span>
+            <h2>A useful plan without a long questionnaire.</h2>
             <p>
               {screenText(
                 note.railNote,
@@ -417,15 +461,55 @@ export const OnboardingShell: React.FC<OnboardingShellProps> = ({
               )}
             </p>
           </div>
+          <ol className="onboarding-progress">
+            {labels.map((label, index) => {
+              const position = index + 1;
+              return (
+                <li className={position === current ? 'active' : position < current ? 'complete' : ''} key={label}>
+                  <span>{position < current ? <RdIcon name="check" size={14} /> : position}</span>
+                  <div>
+                    <small>Step {position}</small>
+                    <strong>{label}</strong>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="onboarding-help">
+            <RdIcon name="lock" size={15} />
+            You can change any of this later from your profile.
+          </div>
         </aside>
-        <div className="onboard__main">
-          <header className="onboard__head">
-            <h1 className="onboard__title">{screenText(cms.title, title, vars)}</h1>
-            <p className="onboard__lede">{screenText(cms.lede, lede, vars)}</p>
+
+        <section className="onboarding-main">
+          <header className="onboarding-mobile-head">
+            <RdLogo href="/dashboard" />
+            <span>
+              {current} of {labels.length}
+            </span>
           </header>
-          {children}
-          {aside ? <aside className="onboard__aside">{aside}</aside> : null}
-        </div>
+          <div className="onboarding-mobile-progress">
+            <span style={{ width: `${(current / labels.length) * 100}%` }} />
+          </div>
+
+          <RdLink className="onboarding-exit" to="/dashboard">
+            Skip setup
+          </RdLink>
+
+          <div className="onboarding-content">
+            <div className="onboarding-heading">
+              <span className="section-kicker">
+                Step {current} of {labels.length}
+              </span>
+              <h1>{screenText(cms.title, title, vars)}</h1>
+              <p>{screenText(cms.lede, lede, vars)}</p>
+            </div>
+            <div className="rd-step-body">
+              {children}
+              {aside ? <aside className="onboard__aside rd-step-aside">{aside}</aside> : null}
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );

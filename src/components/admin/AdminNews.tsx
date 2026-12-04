@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Plus, Trash2, X } from 'lucide-react';
-import { cms, useCms } from '../../lib/cms';
+import { Check, Globe, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { cms, syncNews, useCms } from '../../lib/cms';
+import { NEWS_CHANGED, articlePhoto, newsWatch, scanNews } from '../../services/news';
+import { mediaSrc } from '../../cms/read';
+import type { NewsWatch } from '../../services/news';
 import type { CmsNews } from '../../lib/cms';
 import type { NewsCategory } from '../../data/news';
 import type { AdminNav } from './AdminApp';
@@ -52,6 +55,21 @@ const NewsEditor: React.FC<{
   }, [onClose]);
 
   const set = <K extends keyof CmsNews>(k: K, v: CmsNews[K]) => setN((p) => ({ ...p, [k]: v }));
+  const [pulling, setPulling] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const pullPhoto = async () => {
+    if (!n.sourceUrl) return;
+    setPulling(true);
+    setPhotoError('');
+    try {
+      const got = await articlePhoto(n.sourceUrl);
+      setN((p) => ({ ...p, image: got.image, imageAlt: `Photo from ${p.source?.trim() || 'the source'}: ${p.title.trim()}`.slice(0, 300), sourceUrl: got.sourceUrl }));
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : 'Could not get the photo.');
+    } finally {
+      setPulling(false);
+    }
+  };
   const missing = [!n.title.trim() && 'a title', !n.summary.trim() && 'a short summary', !bodyText.trim() && 'the article text']
     .filter(Boolean)
     .join(', ');
@@ -115,7 +133,7 @@ const NewsEditor: React.FC<{
           <div className="adm-field">
             <span>Photo</span>
             <div className="adm-images" role="radiogroup" aria-label="Photo">
-              {IMAGES.map((img) => (
+              {[...(n.image && !IMAGES.some((i) => i.src === n.image) ? [{ src: n.image, alt: n.imageAlt }] : []), ...IMAGES].map((img) => (
                 <button
                   key={img.src}
                   type="button"
@@ -124,7 +142,7 @@ const NewsEditor: React.FC<{
                   className={n.image === img.src ? 'is-on' : ''}
                   onClick={() => setN((p) => ({ ...p, image: img.src, imageAlt: img.alt }))}
                 >
-                  <img src={img.src} alt={img.alt} loading="lazy" />
+                  <img src={mediaSrc(img.src)} alt={img.alt} loading="lazy" />
                   {n.image === img.src && (
                     <span className="adm-images__tick">
                       <Check size={14} aria-hidden />
@@ -133,6 +151,14 @@ const NewsEditor: React.FC<{
                 </button>
               ))}
             </div>
+            {n.sourceUrl && /^https?:\/\//.test(n.sourceUrl) && (
+              <div className="adm-photo-pull">
+                <button type="button" className="adm-btn" disabled={pulling} onClick={pullPhoto}>
+                  <RefreshCw size={14} aria-hidden className={pulling ? 'adm-spin' : undefined} /> {pulling ? 'Getting the photo…' : 'Use the article’s photo'}
+                </button>
+                {photoError && <span className="adm-muted">{photoError}</span>}
+              </div>
+            )}
           </div>
           <div className="adm-grid-2">
             <label className="adm-field">
@@ -144,7 +170,14 @@ const NewsEditor: React.FC<{
               <input className="adm-input" type="url" value={n.sourceUrl ?? ''} onChange={(e) => set('sourceUrl', e.target.value)} placeholder="https://" />
             </label>
           </div>
-          <p className="adm-muted">Only post official announcements after checking them on the source’s own website, and add the link.</p>
+          <p className="adm-muted">
+            {n.foundAt ? 'Found online by i-Tutor’s news watcher and written up by the AI. Check every fact against the source before publishing. ' : 'Only post official announcements after checking them on the source’s own website, and add the link. '}
+            {n.sourceUrl && /^https?:\/\//.test(n.sourceUrl) && (
+              <a href={n.sourceUrl} target="_blank" rel="noreferrer noopener">
+                Open the source
+              </a>
+            )}
+          </p>
           {tried && missing && (
             <div className="adm-note is-error">
               <strong>Before publishing:</strong> add {missing}.
@@ -170,9 +203,37 @@ const NewsEditor: React.FC<{
   );
 };
 
+/** Found by the news watcher and not yet published. */
+const isWaiting = (n: CmsNews) => Boolean(n.foundAt) && n.status === 'draft';
+
 export const AdminNews: React.FC<{ nav: AdminNav }> = ({ nav }) => {
   const { news } = useCms();
   const [editing, setEditing] = useState<CmsNews | 'new' | null>(null);
+  const [watch, setWatch] = useState<NewsWatch | null>(null);
+  const [scanning, setScanning] = useState(false);
+  useEffect(() => {
+    void newsWatch().then(setWatch, () => undefined);
+  }, []);
+  const changed = () => {
+    window.dispatchEvent(new Event(NEWS_CHANGED));
+    void newsWatch().then(setWatch, () => undefined);
+  };
+  const scan = async () => {
+    setScanning(true);
+    try {
+      const result = await scanNews();
+      setWatch(result);
+      await syncNews('admin');
+      window.dispatchEvent(new Event(NEWS_CHANGED));
+      nav.notify(result.found ? `Found ${result.found === 1 ? '1 new story' : `${result.found} new stories`}, saved as drafts below.` : 'No new exam news since the last check.');
+    } catch (error) {
+      nav.notify((error as Error).message || 'Couldn’t check for news. Try again.');
+    } finally {
+      setScanning(false);
+    }
+  };
+  // Found online and still waiting to be checked: listed first.
+  const sorted = [...news].sort((a, b) => Number(isWaiting(b)) - Number(isWaiting(a)));
 
   return (
     <div className="adm-page">
@@ -180,11 +241,34 @@ export const AdminNews: React.FC<{ nav: AdminNav }> = ({ nav }) => {
         title="News"
         sub="Posts appear in “Latest news” on the home page, newest first."
         actions={
-          <button type="button" className="adm-btn adm-btn--primary" onClick={() => setEditing('new')}>
-            <Plus size={18} aria-hidden /> New post
-          </button>
+          <>
+            {watch?.on && (
+              <button type="button" className="adm-btn" onClick={() => void scan()} disabled={scanning}>
+                <RefreshCw size={18} aria-hidden className={scanning ? 'adm-spin' : undefined} /> {scanning ? 'Searching the web…' : 'Check for news now'}
+              </button>
+            )}
+            <button type="button" className="adm-btn adm-btn--primary" onClick={() => setEditing('new')}>
+              <Plus size={18} aria-hidden /> New post
+            </button>
+          </>
         }
       />
+
+      {watch && (
+        <p className={`adm-note adm-news-watch${watch.waiting ? ' is-waiting' : ''}`} role="status">
+          <Globe size={18} aria-hidden />
+          <span>
+            {!watch.on
+              ? 'Automatic news is off. It needs the AI key and NEWS_WATCH_HOURS on the server.'
+              : watch.waiting
+                ? `${watch.waiting === 1 ? '1 story' : `${watch.waiting} stories`} found online ${watch.waiting === 1 ? 'is' : 'are'} waiting for you. Open each one, check it against the source, then publish or delete it.`
+                : `i-Tutor searches the web for JAMB, WAEC, NECO and Post-UTME news every ${watch.every} hours and saves new stories here as drafts. Nothing is published without you.`}
+            {watch.on && watch.lastChecked && (
+              <small> Last checked {new Date(watch.lastChecked).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.</small>
+            )}
+          </span>
+        </p>
+      )}
 
       {news.length === 0 ? (
         <div className="adm-empty">
@@ -193,16 +277,18 @@ export const AdminNews: React.FC<{ nav: AdminNav }> = ({ nav }) => {
         </div>
       ) : (
         <ul className="adm-news">
-          {news.map((n) => (
+          {sorted.map((n) => (
             <li key={n.id}>
               <button type="button" onClick={() => setEditing(n)}>
-                <img src={n.image} alt="" loading="lazy" />
+                <img src={mediaSrc(n.image)} alt="" loading="lazy" />
                 <span className="adm-news__text">
                   <strong>{n.title || 'Untitled post'}</strong>
                   <span className="adm-muted">
                     {n.category} · {new Date(`${n.date}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    {n.source ? ` · ${n.source}` : ''}
                   </span>
                 </span>
+                {isWaiting(n) && <span className="adm-chip is-review">Found online</span>}
                 <StatusChip status={n.status} />
               </button>
             </li>
@@ -219,6 +305,7 @@ export const AdminNews: React.FC<{ nav: AdminNav }> = ({ nav }) => {
             cms.saveNews(item);
             nav.notify(item.status === 'published' ? 'Post published.' : 'Draft saved.');
             setEditing(null);
+            window.setTimeout(changed, 800);
           }}
           onDelete={
             editing !== 'new'
@@ -227,6 +314,7 @@ export const AdminNews: React.FC<{ nav: AdminNav }> = ({ nav }) => {
                   cms.deleteNews(editing.id);
                   nav.notify('Post deleted.');
                   setEditing(null);
+                  window.setTimeout(changed, 800);
                 }
               : undefined
           }

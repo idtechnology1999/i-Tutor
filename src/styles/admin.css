@@ -4166,3 +4166,32 @@
 .notif-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .notif-card h2 { display: flex; align-items: center; gap: 8px; }
 .notif-actions .adm-btn { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Admin → News: the news watcher's status line. */
+.adm-news-watch {
+  align-items: flex-start;
+  background: var(--paper-2, #f4f7f6);
+  border: 1px solid var(--line, #e2e8e6);
+  color: var(--ink-2, #334);
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.adm-news-watch.is-waiting {
+  background: var(--warn-bg, #fff6e8);
+  border-color: #f5ddb5;
+}
+
+.adm-news-watch > svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.adm-news-watch small {
+  color: var(--muted, #667);
+  font-size: 0.875rem;
+}
+
+/* News editor: "Use the article's photo". */
+.adm-photo-pull { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
