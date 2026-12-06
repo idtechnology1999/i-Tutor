@@ -5,7 +5,7 @@ import { ArrowRight, AudioLines, BadgeCheck, LockOpen, MessageSquareText, Mic, S
 import { VoiceLesson } from './VoiceLesson';
 import { TutorReply } from './TutorReply';
 import { replyForHistory } from '../../lib/tutor-reply';
-import { FREE_PROMPTS, PLAN_CREDITS, canUse, useCredits } from '../../services/credits';
+import { FREE_PROMPTS, PLAN_CREDITS, canUse, freeLeftText, useCredits } from '../../services/credits';
 import { nairaText, planPricesNow, usePlanPrices } from '../../services/plans';
 import { CreditRing } from './CreditRing';
 import type { SolveRequest, TutorPersona } from '../../data/tutors';
@@ -240,7 +240,7 @@ export const AITutorDrawer: React.FC<Props> = ({
                 {credits ? `${credits.left} credits left` : 'AI credits'}
               </span>
             ) : (
-              <span className="tutor__plan">{credits ? `${credits.left} of ${FREE_PROMPTS} free AI prompts left` : 'Free AI prompts'}</span>
+              <span className="tutor__plan">{credits ? freeLeftText(credits) : 'Free AI prompts'}</span>
             )}
           </div>
           <CreditRing

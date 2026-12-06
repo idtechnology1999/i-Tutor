@@ -4195,3 +4195,213 @@
 
 /* News editor: "Use the article's photo". */
 .adm-photo-pull { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+
+/* Admin → AI credits */
+.adm-gift__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.adm-gift__stats > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink-2);
+}
+
+.adm-gift__stats b {
+  color: var(--ink);
+  font-size: 1.375rem;
+}
+
+.adm-gift__forms {
+  align-items: start;
+  margin-bottom: 20px;
+}
+
+.adm-gift__picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.adm-gift__amount {
+  width: 110px;
+}
+
+.adm-gift__reason {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  padding: 6px 12px;
+}
+
+.adm-gift__search {
+  position: relative;
+  display: block;
+}
+
+.adm-gift__search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+}
+
+.adm-gift__search .adm-input {
+  padding-left: 38px;
+}
+
+.adm-gift__matches {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: #fff;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.adm-gift__matches button,
+.adm-gift__picked > span,
+.adm-gift__row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adm-gift__matches button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.adm-gift__matches button:hover,
+.adm-gift__matches button:focus-visible {
+  background: var(--mist);
+}
+
+.adm-gift small,
+.adm-gift__matches small {
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.adm-gift__picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--brand-tint, #e6f0ef);
+}
+
+.adm-gift__tell {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 4px 0 12px;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.adm-gift__tell input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex: none;
+}
+
+.adm-gift__summary {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--mist);
+  color: var(--ink);
+}
+
+.adm-gift__history {
+  margin-bottom: 20px;
+}
+
+.adm-gift__table {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.adm-gift__row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) 70px 70px minmax(0, 1fr) 110px 90px 110px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.adm-gift__row.is-head {
+  border-top: 0;
+  background: var(--mist);
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.adm-gift__row em {
+  font-style: normal;
+}
+
+@media (max-width: 900px) {
+  .adm-gift__row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .adm-gift__row.is-head {
+    display: none;
+  }
+
+  .adm-gift__row > span:first-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Stacked, the column headings are hidden, so each number says what it is. */
+  .adm-gift__row > span[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    color: var(--ink-3, #6b7280);
+  }
+}
+
+/* Admin → AI credits: whether the typed email belongs to an account. */
+.adm-gift__ok,
+.adm-gift__warn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.adm-gift__ok { color: #137a4b; font-weight: 600; }
+.adm-gift__warn { color: #9a5b00; margin: 6px 0 0; align-items: flex-start; }
+.adm-gift__warn svg { flex: none; margin-top: 2px; }

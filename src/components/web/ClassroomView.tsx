@@ -29,7 +29,7 @@ import { explainOnBoard, getLesson } from '../../services/classroom';
 import type { ExplainHow } from '../../services/classroom';
 import { isLive } from '../../services/api';
 import type { BoardLine, Lesson } from '../../data/syllabus';
-import { FREE_PROMPTS, OUT_OF_CREDITS, OUT_OF_FREE, canUse, isOutOfCredits, useCredits } from '../../services/credits';
+import { FREE_PROMPTS, OUT_OF_CREDITS, OUT_OF_FREE, canUse, freeLeftText, isOutOfCredits, useCredits } from '../../services/credits';
 import type { AiKind } from '../../services/credits';
 import { CreditRing } from './CreditRing';
 import { boardContext, captionOf, checkLine, lenOf } from '../../lib/board';
@@ -543,7 +543,7 @@ export const ClassroomView: React.FC<Props> = ({ profile, isPremium, tutor, onUp
               {credits
                 ? isPremium
                   ? `${credits.left} AI credits left · a lesson uses 3`
-                  : `${credits.left} of ${FREE_PROMPTS} free AI prompts left`
+                  : freeLeftText(credits)
                 : isPremium
                   ? 'Premium'
                   : `${FREE_PROMPTS} free AI prompts`}

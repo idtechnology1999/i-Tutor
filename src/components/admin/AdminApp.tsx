@@ -3,6 +3,7 @@ import { loadAdminExams, useExams } from '../../lib/exams';
 import {
   ArrowUpRight,
   BellRing,
+  Gift,
   BookOpenCheck,
   ClipboardList,
   GraduationCap,
@@ -39,6 +40,7 @@ import { AdminCourses } from './AdminCourses';
 import { AdminPostUtme } from './AdminPostUtme';
 import { AdminAuto } from './AdminAuto';
 import { AdminUsers } from './AdminUsers';
+import { AdminCredits } from './AdminCredits';
 import { AdminTeam } from './AdminTeam';
 import { AdminAdmins } from './AdminAdmins';
 import { AdminAiUsage } from './AdminAiUsage';
@@ -65,6 +67,7 @@ export type Section =
   | 'reviews'
   | 'cms'
   | 'users'
+  | 'credits'
   | 'ai'
   | 'reports'
   | 'notifications'
@@ -114,6 +117,7 @@ const NAV: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> =
   // Website pages: opens the CMS (/cms), its own full-screen area.
   { id: 'cms', label: 'CMS', icon: LayoutTemplate },
   { id: 'users', label: 'Users', icon: UsersRound },
+  { id: 'credits', label: 'AI credits', icon: Gift },
   { id: 'ai', label: 'AI usage', icon: Sparkles },
   { id: 'reports', label: 'Reports', icon: ClipboardList },
   { id: 'notifications', label: 'Notifications', icon: BellRing },
@@ -135,6 +139,7 @@ const SECTION_PATH: Record<Section, string> = {
   reviews: '/admin/reviews',
   cms: '/cms',
   users: '/admin/users',
+  credits: '/admin/credits',
   ai: '/admin/ai-usage',
   reports: '/admin/reports',
   notifications: '/admin/notifications',
@@ -334,7 +339,8 @@ export const AdminApp: React.FC<{
 
   // Only the super admin sees (and may open) Admins.
   const isSuper = account?.role === 'superadmin';
-  const navItems = NAV.filter((n) => n.id !== 'admins' || isSuper);
+  // Admins and giving away AI credits: the super admin only.
+  const navItems = NAV.filter((n) => (n.id !== 'admins' && n.id !== 'credits') || isSuper);
 
   const current = navItems.find((n) => n.id === section);
 
@@ -434,6 +440,7 @@ export const AdminApp: React.FC<{
         {section === 'news' && <AdminNews nav={nav} />}
         {section === 'reviews' && <AdminReviews nav={nav} mode={mode} />}
         {section === 'users' && <AdminUsers nav={nav} mode={mode} />}
+        {section === 'credits' && account && isSuper && <AdminCredits nav={nav} />}
         {section === 'ai' && <AdminAiUsage nav={nav} />}
         {section === 'reports' && <AdminReports nav={nav} me={account ?? null} />}
         {section === 'notifications' && <AdminNotifications nav={nav} />}

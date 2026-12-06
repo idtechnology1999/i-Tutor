@@ -34,6 +34,9 @@ export interface Credits {
   total: number;
   /** Premium: when the paid period (and its credits) ends. */
   renewsAt: string | null;
+  /** AI credits an admin gave (a reward), already counted in left and total.
+      Each gift lasts 30 days; expiresAt is when the soonest one runs out. */
+  gift?: { left: number; total: number; expiresAt: string } | null;
   breakdown: { kind: string; uses: number; credits: number }[];
 }
 
@@ -243,3 +246,12 @@ export function dismissCreditNotice() {
 
 /** The allowance, kept up to date. */
 export const useCredits = () => useSyncExternalStore(subscribe, () => state, () => state);
+
+/** "3 of 5 free AI prompts left", or, with gift credits added, "53 AI credits left". */
+export const freeLeftText = (c: Credits) => (c.gift ? `${c.left} AI credits left` : `${c.left} of ${FREE_PROMPTS} free AI prompts left`);
+
+/** "Includes 50 gift credits · use by 5 Jan", or '' with none. */
+export const giftText = (c: Credits) =>
+  c.gift
+    ? `Includes ${c.gift.left} gift credit${c.gift.left === 1 ? '' : 's'} · use by ${new Date(c.gift.expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+    : '';

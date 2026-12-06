@@ -4364,3 +4364,11 @@ body.cbt-active {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Gift credits from i-Tutor, on the dashboard's AI card. */
+.credit-card__gift {
+  margin: 4px 0 0;
+  color: #1f6f5c;
+  font-size: 15px;
+  font-weight: 600;
+}

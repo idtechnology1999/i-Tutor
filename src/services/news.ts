@@ -22,7 +22,7 @@ export const scanNews = (): Promise<NewsWatch & { found: number }> =>
 /** Saves the photo from a news article's page on our server ("Use the article's photo"). */
 export const articlePhoto = (url: string): Promise<{ image: string; sourceUrl: string }> =>
   isLive
-    ? api<{ image: string; sourceUrl: string }>('/api/admin/news/photo', { method: 'POST', body: JSON.stringify({ url }), timeout: 60_000 })
+    ? api<{ image: string; sourceUrl: string }>('/api/admin/news/photo', { method: 'POST', body: { url }, timeout: 60_000 })
     : Promise.reject(new Error('The article photo needs the live server.'));
 
 /** Sent after news changes, so the menu count updates straight away. */

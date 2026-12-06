@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { CREDIT_COST, FREE_PROMPTS, KIND_LABEL, PLAN_CREDITS, creditLevel } from '../../services/credits';
+import { CREDIT_COST, FREE_PROMPTS, KIND_LABEL, PLAN_CREDITS, creditLevel, freeLeftText, giftText } from '../../services/credits';
 import { nairaText, usePlanPrices } from '../../services/plans';
 import type { Credits } from '../../services/credits';
 
@@ -43,7 +43,7 @@ const Ring: React.FC<{ c: Credits; size: number; stroke: number; children?: Reac
 const creditSummary = (c: Credits) =>
   c.plan === 'premium'
     ? `${c.left} of ${c.total} AI credits left${c.renewsAt ? ` · renews ${date(c.renewsAt)}` : ''}`
-    : `${c.left} of ${FREE_PROMPTS} free AI prompts left`;
+    : freeLeftText(c);
 
 const Breakdown: React.FC<{ c: Credits }> = ({ c }) =>
   c.plan === 'premium' && c.breakdown.length ? (
@@ -113,6 +113,7 @@ export const CreditRing: React.FC<{ credits: Credits | null; onUpgrade?: () => v
       {open && (
         <div className="credit-pop" role="dialog" aria-label="Your AI allowance">
           <strong>{creditSummary(credits)}</strong>
+          {credits.gift && <p>{giftText(credits)}.</p>}
           {credits.plan === 'free' && <p>Free prompts don’t renew. Premium gives you {PLAN_CREDITS} every month.</p>}
           {credits.left === 0 && credits.plan === 'premium' && <p>Practice and past questions stay unlimited. Only the AI tutor waits for your credits.</p>}
           <Breakdown c={credits} />
@@ -148,7 +149,8 @@ export const CreditCard: React.FC<{ credits: Credits | null; onUpgrade?: () => v
         <p className="credit-card__eyebrow">
           <Sparkles size={15} aria-hidden /> {premium ? 'AI credits this month' : 'Free AI prompts'}
         </p>
-        <h3>{premium ? `${credits.left} credits left` : `${credits.left} of ${FREE_PROMPTS} free prompts left`}</h3>
+        <h3>{premium || credits.gift ? `${credits.left} credits left` : `${credits.left} of ${FREE_PROMPTS} free prompts left`}</h3>
+        {credits.gift && <p className="credit-card__gift">{giftText(credits)}. Gift credits are used first.</p>}
         <p className="credit-card__note">
           {premium
             ? `Renews on ${date(credits.renewsAt)} with ${PLAN_CREDITS} new credits. Unused credits don’t carry over.`

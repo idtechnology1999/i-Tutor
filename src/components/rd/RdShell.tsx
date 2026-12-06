@@ -170,7 +170,9 @@ export const RdShell: React.FC<Props> = ({ activeView, signedIn, profile, isTuto
                       {credits
                         ? credits.plan === 'premium'
                           ? `Premium · ${credits.left} AI credits`
-                          : `${credits.left} of ${credits.total} free AI prompts`
+                          : credits.gift
+                            ? `${credits.left} AI credits`
+                            : `${credits.left} of ${credits.total} free AI prompts`
                         : isPremium
                           ? 'Premium · View profile'
                           : 'View profile'}
